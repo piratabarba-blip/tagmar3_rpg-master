@@ -66,7 +66,11 @@ function criticalData(message,rowKey){
  if(data?.version!==1||!row||typeof row.description!=='string')throw Error('Este cartão não possui uma consequência válida. Faça uma nova resolução do crítico.');
  return {data,row};
 }
-function iconFor(status){return globalThis.CONFIG?.statusEffects?.find(s=>s.id===status)?.img??'icons/svg/aura.svg';}
+function criticalIcon(record,statuses){
+ const icons={dead:'skull',unconscious:'unconscious',prone:'falling',paralysis:'paralysis',stun:'daze'};
+ const status=Object.keys(icons).find(key=>statuses.includes(key));
+ return 'icons/svg/'+(icons[status]??(record.failure?'falling':'bones'))+'.svg';
+}
 function rememberActor(actor){
  if(!actor?.uuid)return;
  if(list(actor.effects).some(e=>stateOf(e)))trackedActors.set(actor.uuid,actor);else trackedActors.delete(actor.uuid);
@@ -94,9 +98,9 @@ export async function applyConsequence({message,rowKey,actor,tokenName,parts,gam
    actorUuid:actor.uuid,targetName:String(tokenName||actor.name),appliedBy:game.user.id,startsAt:now,endedReason:null,
    parts:normalized.map(p=>({...p,endsAt:p.seconds===null?null:now+p.seconds}))};
   const state=effectState(record,now);
-  const effectData={_id:id,name:`${data.failure?'Falha crítica':'Crítico'} — ${row.label}`,img:iconFor(state.statuses[0]),origin:message.uuid,
+  const effectData={_id:id,name:`${data.failure?'Falha crítica':'Crítico'} — ${row.label}`,img:criticalIcon(record,state.statuses),origin:message.uuid,
    description:`<p><strong>${esc(row.label)}</strong>: ${esc(row.description)}</p><p>Destino: ${esc(record.targetName)}. Consequência escolhida pelo mestre; dano é aplicado separadamente.</p>`,
-   transfer:false,...state,flags:{[S]:{[K]:{consequence:record}}}};
+   transfer:false,showIcon:CONST.ACTIVE_EFFECT_SHOW_ICON.ALWAYS,...state,flags:{core:{overlay:true},[S]:{[K]:{consequence:record}}}};
   let effect;
   if(existing){await existing.update(effectData);effect=existing;}
   else {
@@ -125,16 +129,18 @@ export async function undoConsequence({message,actor,effectId,game=globalThis.ga
 export async function synchronizeConsequences(actors,game=globalThis.game){
  const primary=list(game.users).find(u=>u.active&&u.isGM);
  if(!game.user?.isGM||primary&&primary.id!==game.user.id)return;
- const now=calendarNow(game);if(now===null)return;
+ const now=calendarNow(game);
  for(const actor of actors){
   // A transformation may have retired this synthetic Actor since it was tracked.
   if(actor.isToken&&actor.token?.actor!==actor)continue;
   for(const effect of list(actor.effects)){
   const record=stateOf(effect);if(!record)continue;
   if(effect.disabled||record.endedReason){if(!effect.flags?.[S]?.[K]?.consequence)await effect.update({[recordPath]:record});continue;}
-  const next=effectState(record,now),previousStatuses=[...effect.statuses??[]].sort();
-  if(!effect.flags?.[S]?.[K]?.consequence||next.disabled||JSON.stringify(previousStatuses)!==JSON.stringify([...next.statuses].sort())||JSON.stringify(effect.changes)!==JSON.stringify(next.changes)){
-   await effect.update({...next,[recordPath]:{...record,endedReason:next.disabled?'expired':record.endedReason}});
+  const previousStatuses=[...effect.statuses??[]].sort();
+  const next=now===null?{statuses:previousStatuses,changes:effect.changes,disabled:false}:effectState(record,now);
+  const img=criticalIcon(record,next.statuses);
+  if(effect.showIcon!==CONST.ACTIVE_EFFECT_SHOW_ICON.ALWAYS||!effect.flags?.core?.overlay||effect.img!==img||!effect.flags?.[S]?.[K]?.consequence||next.disabled||JSON.stringify(previousStatuses)!==JSON.stringify([...next.statuses].sort())||JSON.stringify(effect.changes)!==JSON.stringify(next.changes)){
+   await effect.update({...next,img,showIcon:CONST.ACTIVE_EFFECT_SHOW_ICON.ALWAYS,"flags.core.overlay":true,[recordPath]:{...record,endedReason:next.disabled?'expired':record.endedReason}});
   }
  }
  }

@@ -1,3 +1,7 @@
+import {weaponGroupNames} from './weapon-group-help.js';
+import {sheetWeapon, weaponScope} from '../rollDegrees.mjs';
+import {castPaymentControl, rememberPayment, availableSpellEffects, spellEffectLevels, spellKarmaLimits, spellAttackForce} from "../spellEffectLevels.mjs";
+
 export default class tagmarItemSheet extends foundry.appv1.sheets.ItemSheet {
     static get defaultOptions() {
         return foundry.utils.mergeObject(super.defaultOptions, {
@@ -15,8 +19,8 @@ export default class tagmarItemSheet extends foundry.appv1.sheets.ItemSheet {
     get template() {
         let layout = game.settings.get("tagmar_rpg", "sheetTemplate");
         if (this.object.type == "Efeito") {
-            this['options']['height'] = 350;
-            this['position']['height'] = 350;
+            this['options']['height'] = ['Habilidades','Disparos','Armas'].includes(this.object.system.atributo) ? 510 : 350;
+            this['position']['height'] = ['Habilidades','Disparos','Armas'].includes(this.object.system.atributo) ? 510 : 350;
             this['options']['width'] = 500;
             this['position']['width'] = 500;
         }
@@ -46,6 +50,10 @@ export default class tagmarItemSheet extends foundry.appv1.sheets.ItemSheet {
     getData(options) {
         const data = super.getData(options);
         this._prepareItemData(data);
+        if (this.object.type === "Magia" && this.object.actor && this.object.isOwner) {
+            data.spellEffectOptions = availableSpellEffects(this.object);
+            data.showSpellEffectPicker = data.spellEffectOptions.length > 0 || spellEffectLevels(this.object).length > 0;
+        }
         if (this.object.type == "Profissao" && this.object.system.especializacoes != "") {
             data.data.system.especializacoes = this.object.system.especializacoes.split(",");
         } else if (this.object.type == "Profissao") data.data.system.especializacoes = [];
@@ -70,11 +78,11 @@ export default class tagmarItemSheet extends foundry.appv1.sheets.ItemSheet {
     _prepareItemData(sheetData) {
         const itemData = sheetData.document;
         itemData.comb_bonus = [{key : ""}, {key : "AUR"}, {key : "FOR"}, {key : "AGI"}, {key : "PER"}];
-        itemData.comb_tipos = [ {key : ""}, {key : "CD"}, {key : "CI"}, {key : "CL"}, {key : "CLD"}, {key : "EL"}, {key : "CmE"}, {key : "CmM"}, {key : "EM"}, {key : "PmA"}, {key : "PmL"}, {key : "CpE"}, {key : "CpM"}, {key : "EP"}, {key : "PP"}, {key : "PpA"}, {key : "PpB"}];
+        itemData.comb_tipos = [ {key : ""}, {key : "MAG"}, {key : "CD"}, {key : "CI"}, {key : "CL"}, {key : "CLD"}, {key : "EL"}, {key : "CmE"}, {key : "CmM"}, {key : "EM"}, {key : "PmA"}, {key : "PmL"}, {key : "CpE"}, {key : "CpM"}, {key : "EP"}, {key : "PP"}, {key : "PpA"}, {key : "PpB"}, {key : "CC"}, {key : "CpF"}, {key : "EM/CmM"}, {key : "EP/CmM"}, {key : "EP/CpE"}, {key : "Combate com Escudo"}];
         itemData.def_tipos = [{key : ""}, {key : "L"}, {key : "M"}, {key : "P"}];
         const atrib_bas = [{key : "INT"}, {key : "AUR"}, {key : "CAR"}, {key : "FOR"}, {key : "FIS"}, {key : "AGI"}, {key : "PER"}];
-        const atrib_res = [{key : "EF"}, {key : "ABS"}, {key : "DEF"}, {key : "KMA"}, {key : "VB"}, {key : "RFIS"}, {key : "RMAG"}, {key : "PHAB"}, {key : "PTEC"}, {key : "PARM"}, {key : "PMAG"}];
-        itemData.efeitos_tipos = atrib_bas.concat(atrib_res);
+        const atrib_res = [{key : "EF"}, {key : "ABS"}, {key : "Ab. Magia"}, {key : "DEF"}, {key : "KMA"}, {key : "VB"}, {key : "RFIS"}, {key : "RMAG"}, {key : "PHAB"}, {key : "PTEC"}, {key : "PARM"}, {key : "PMAG"}];
+        itemData.efeitos_tipos = atrib_bas.concat(atrib_res, {key:"Habilidades"}, {key:"Armas"}, {key:"Penalidade para quem atacar"});
         itemData.tecnicas = [{name : ""}];
         const tecnicas = this.revemoDupTec(game.items.filter(e => e.type == "Tecnica_Combate" && e.system.complemento == "Sim"));
         if (tecnicas.length > 0) itemData.tecnicas = [{name : ""}].concat(tecnicas);
@@ -87,6 +95,33 @@ export default class tagmarItemSheet extends foundry.appv1.sheets.ItemSheet {
             {key : "influencia", label : "Influência"},
             {key : "geral", label : "Geral"}
         ];
+        sheetData.effectAttribute = itemData.system.atributo === "Disparos" ? "Armas" : itemData.system.atributo;
+        if (itemData.type === "Efeito" && sheetData.effectAttribute === "Ab. Magia") itemData.efeitos_oper = [{key:"+"}];
+        if (itemData.type === "Efeito" && ["Habilidades","Armas"].includes(sheetData.effectAttribute)) {
+            const flags = itemData.flags.world ?? {};
+            const scope = flags.skillEffectScope ?? "all";
+            const chosen = Array.isArray(flags.skillEffectNames) ? flags.skillEffectNames : [];
+            const available = itemData.actor?.items.filter(i => i.type === "Habilidade").map(i => i.name) ?? [];
+            sheetData.skillEffect = {
+                shot:sheetData.effectAttribute === "Armas",
+                weaponScope: weaponScope(itemData),
+                weaponScopes: {all:"Todas as armas da ficha", group:"Grupo de armas", weapon:"Uma arma específica"},
+                groups: weaponGroupNames,
+                weapons: Object.fromEntries((itemData.actor?.items.filter(sheetWeapon) ?? [])
+                    .sort((a,b) => a.name.localeCompare(b.name,"pt-BR")).map(i => [i.id, i.name])),
+                scopes: {all: "Todas as habilidades", group: "Grupo de habilidades", skills: "Habilidades específicas"},
+                scope, group: flags.skillEffectGroup ?? "", byGroup: scope === "group", byName: scope === "skills",
+                names: [...new Set([...available, ...chosen])].sort((a,b) => a.localeCompare(b, "pt-BR"))
+                    .map(name => ({name, selected: chosen.includes(name)}))
+            };
+            if (sheetData.skillEffect.weaponScope === "legacy") {
+                sheetData.skillEffect.weaponScopes.legacy = flags.shotWeapon || "Todas as armas de disparo";
+            }
+            const levels = Math.abs(Math.trunc(Number(itemData.system.valor) || 0));
+            const amount = levels + (levels === 1 ? " nível" : " níveis");
+            itemData.efeitos_oper = [{key:"+",label:"+ coluna"},{key:"-",label:"− coluna"},{key:"harder",label:"−" + amount},{key:"easier",label:"+" + amount}];
+        }
+        sheetData.incomingPenalty = itemData.type === "Efeito" && itemData.system.atributo === "Penalidade para quem atacar";
         itemData.prof_grupo_pen = [{key : "", label : ""}].concat(itemData.hab_tipos);
         itemData.prof_atribM = [{key : ""}].concat(atrib_bas);
         itemData.tec_mecanicas = [
@@ -113,6 +148,49 @@ export default class tagmarItemSheet extends foundry.appv1.sheets.ItemSheet {
         this.element.toggleClass("tagmar-foundry-sheet", game.settings.get("tagmar_rpg", "sheetTemplate") === "foundry");
         this._activateTreasureMagicLinks(html);
         this._renderTreasureSecrets(html);
+        const effectSelect = html.find("[data-spell-effect-level]")[0];
+        const karmaInput = html.find("[data-spell-karma]")[0];
+        const useEffect = html.find("[data-use-spell-effect]")[0];
+        const forceOutput = html.find("[data-spell-fa]")[0];
+        if (effectSelect && karmaInput && useEffect && forceOutput) {
+            const payment = castPaymentControl(this.object, karmaInput, karmaInput.closest("label"));
+            let casting = false;
+            const refresh = (resetCost = false) => {
+                const level = Number(effectSelect.value);
+                const limits = spellKarmaLimits(this.object);
+                karmaInput.min = String(level);
+                const fx = game.modules.get("tagmar-token-fx");
+                const sphere = fx?.active ? fx.api?.getKarmaSphereBalance?.(this.object, level) ?? 0 : 0;
+                const maximum = Math.min(limits.stage, limits.available + sphere);
+                karmaInput.max = String(maximum);
+                karmaInput.title = `Limite: ${maximum} · Estágio: ${limits.stage} · Karma disponível: ${limits.available}${sphere ? " + " + sphere + " da esfera" : ""}`;
+                if (resetCost) karmaInput.value = String(level);
+                const spent = karmaInput.valueAsNumber;
+                const valid = Number.isInteger(spent) && spent >= level && spent <= maximum;
+                karmaInput.setAttribute("aria-invalid", String(!valid));
+                forceOutput.textContent = valid ? "FA " + spellAttackForce(this.object, spent) : "Karma inválido";
+                useEffect.disabled = casting || !valid;
+                payment.refresh();
+            };
+            effectSelect.addEventListener("change", () => refresh(true));
+            karmaInput.addEventListener("input", () => refresh());
+            karmaInput.addEventListener("change", () => refresh());
+            useEffect.addEventListener("click", async () => {
+                refresh();
+                if (useEffect.disabled) return;
+                casting = true;
+                refresh();
+                try {
+                    const cast = {effectLevel: Number(effectSelect.value), karmaSpent: karmaInput.valueAsNumber, paymentMode: payment.select.value};
+                    await rememberPayment(this.object.actor, cast.paymentMode);
+                    await this.object.rollTagmarItem(cast);
+                } finally {
+                    casting = false;
+                    refresh();
+                }
+            });
+            refresh(true);
+        }
         if (!this.options.editable) return;
 
         html.find(".dano25").change(event => {

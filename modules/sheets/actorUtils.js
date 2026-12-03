@@ -1,6 +1,6 @@
 // Saldos concedidos pelo Tagmar FX: o teto normal permanece independente.
 function _saldoRecursoFx(actor, resource) {
-    const entries = actor.getFlag?.("tagmar-token-fx", "temporaryEH");
+    const entries = actor.flags?.["tagmar-token-fx"]?.temporaryEH;
     return Array.isArray(entries) ? entries.filter(e => (e.resource ?? "EH") === resource)
         .reduce((n,e) => n + Math.max(0, Number(e.remaining) || 0), 0) : 0;
 }
@@ -995,7 +995,10 @@ export function _updateCombatItems(sheetData, items_toUpdate, atributosEfetivos 
         else if (comb.tipo == "") {
             nivel_comb = comb.nivel;
         } 
-        else if (comb.tipo == "MAG") {
+        else if (["EP/CpE", "EP/CmM", "EM/CmM"].includes(comb.tipo)) {
+            nivel_comb = Math.min(...comb.tipo.split("/").map(group => Number(actorData.grupos[group]) || 0));
+        }
+        else if (["CC", "CpF", "Combate com Escudo", "MAG"].includes(comb.tipo)) {
             nivel_comb = comb.nivel;
         }
         if (comb.nivel != nivel_comb || comb.dano.d25 != (p_25 + bonus_valor + bonus_danomais) || comb.custo != bonus_normal) {
@@ -1040,7 +1043,9 @@ export function _attDefesaNPC(data, updateNpc) {
     if (updateNpc.hasOwnProperty('system.atributos.AGI')) agilidade = updateNpc['system.atributos.AGI'];
     var def_atiVal = def_pasVal + agilidade;
     // Efeitos temporários do FX usam a mesma defesa da ficha, sem gravar na base.
-    for (const item of data.document.items.filter(i => i.type === "Efeito" && i.system.ativo && i.getFlag?.("tagmar-token-fx", "spellBonus"))) {
+    const efeitosFX = game.modules.get("tagmar-token-fx")?.active
+        ? data.document.items.filter(i => i.type === "Efeito" && i.system.ativo && i.flags?.["tagmar-token-fx"]?.spellBonus) : [];
+    for (const item of efeitosFX) {
         if (item.system.atributo === "DEF") {def_pasVal += Number(item.system.valor);def_atiVal += Number(item.system.valor);}
         if (item.system.atributo === "ABS") absorcao += Number(item.system.valor);
     }

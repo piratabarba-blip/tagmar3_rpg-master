@@ -592,3 +592,60 @@
 .tagmar-characterizations .characterization-choice strong { grid-column: 1 / -1; }
 .tagmar-characterizations .characterization-excerpt { overflow-wrap: anywhere; }
 .tagmar-characterizations details > button { margin-top: 8px; }
+
+/* Ajuste do grupo na aba Habilidades. */
+.tagmar-skill-group-heading {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.4em;
+}
+.tagmar-skill-group-heading > input[data-skill-group] {
+    flex: 0 0 auto;
+    width: 4.5ch;
+    text-align: center;
+    min-width: 3ch;
+    height: auto;
+    margin: 0;
+    padding: 0.15em 0.4em;
+    font-weight: 600;
+    font-family: inherit;
+    font-size: 0.58em;
+    line-height: 1.2;
+}
+
+/* Tipografia do formulário de Efeito */
+.form_tagmar .tagmar-effect-fields { font-size: var(--font-size-14, 14px); font-weight: normal; }
+.form_tagmar .tagmar-effect-fields :is(label, h4, span, select, option, multi-select, input) { font-family: inherit; font-size: inherit; font-weight: inherit; }
+
+/* Lista de magias da ficha de personagem. */
+.spell-columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 335px), 1fr));
+    gap: 0 16px;
+    align-items: start;
+}
+.spell-columns table { width: 100%; table-layout: fixed; margin: 0; }
+.spell-columns .spell-icon { width: 34px; }
+.spell-columns th:nth-last-child(3), .spell-columns th:nth-last-child(2) { width: 37px; }
+.spell-columns th:last-child { width: 64px; }
+.spell-columns .magiaName { overflow-wrap: anywhere; }
+.spell-columns .item-controls { white-space: nowrap; }
+
+/* As duas linhas de recursos usam o mesmo contraste em campos editáveis e calculados. */
+:is(#form_persona, #form_npc) tr:has([data-armor-special]) input[type="number"] {
+    color: var(--tf-text, var(--td-text, #f0e7e1)) !important;
+}
+:is(#form_persona, #form_npc) tr:has([data-armor-special="max"]) input[type="number"] {
+    background-color: var(--td-field, #241e28) !important;
+}
+:is(#form_persona, #form_npc) tr:has([data-armor-special="value"]) input[type="number"] {
+    background-color: var(--td-panel-2, #342c36) !important;
+}
+
+.form_tagmar input[data-skill-bonus], #form_persona input[data-skill-bonus] {
+    width: 3em;
+    height: 21px;
+    padding: 0 2px;
+    text-align: center;
+}

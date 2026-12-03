@@ -25,6 +25,12 @@ export class tagmarActor extends Actor {
         if (this.type === "Tropa") return applyTroopDamage(this, dano);
         if (this.type === "Veiculo") return applyVehicleDamage(this, dano, token);
         if (this.type == "Inventario") return;
+        const absorb=game.modules.get('tagmar-token-fx')?.api?.absorbElement;
+        if(absorb && !dano.isCura && dano.valor>0){
+            const result=await absorb(this,dano.damageElement,Number(dano.valor),[...(dano.damageTraits??[]),...(dano.isCritico?['critical']:[])]);
+            if(result.absorbed && !result.damage)return;
+            dano={...dano,valor:result.damage};
+        }
         let eh = this.system.eh.value;
         let eh_max = this.system.eh.max;
         let ef = this.system.ef.value;
@@ -42,6 +48,14 @@ export class tagmarActor extends Actor {
             eh_max = this.system.eh_npc.max;
             ef = this.system.ef_npc.value;
             ef_max = this.system.ef_npc.max;
+        }
+        if(!dano.isCura&&(dano.isCritico||eh<=0)){
+            const overflow=await game.modules.get('tagmar-token-fx')?.api?.absorbBark?.(this,dano.resolvedDamageType??dano.damageElement,dano.valor);
+            if(overflow!=null){
+                if(!overflow)return;
+                dano={...dano,valor:overflow};
+                abs=0;
+            }
         }
         let update = {};
         let olds = {};
@@ -109,26 +123,51 @@ export class tagmarActor extends Actor {
                 if (this.type == "NPC") olds[ef_str] = this.system.ef_npc.value - ef;
             }
         }
-        await this.update(update);
-        if (update.hasOwnProperty('_id')) delete update['_id'];
-        if (Object.keys(update).length > 0) {
-            let scrolling = "";
-            let scrollStyle = {fill: "red", fontFamily: "GoudyMediaeval", strokeThickness: 2, stroke: "black"};
-            for (let key of Object.keys(olds)) {
-                let att = key.replace("system.", "").replace('.value', "");
-                if (dano.isCura) {
-                    scrolling += `${att.toUpperCase()} +${olds[key] *-1}\n`;
-                    scrollStyle = {fill: "green", fontFamily: "GoudyMediaeval", strokeThickness: 2, stroke: "black"};
-                }
-                else {
-                    scrolling += `${att.toUpperCase()} -${olds[key]}\n`;
-                }
-            }
-            //token.hud.createScrollingText(scrolling, scrollStyle);
-            canvas.interface.createScrollingText(token.center, scrolling, scrollStyle);
+        if (dano.isCura && !dano.isCritico) {
+            await this._atualizarCura(update, token, dano.curaTipo === 'EF' ? 'EF' : 'EH');
+            return;
+        }
+        const target = token?.document ?? token;
+        const changes = Object.entries(olds)
+            .filter(([, amount]) => Number.isFinite(amount) && amount !== 0)
+            .map(([key, amount]) => {
+                const label = key.split('.')[1].toUpperCase();
+                return label + (amount > 0 ? ' -' : ' +') + Math.abs(amount);
+            });
+        const feedback = target?.uuid && changes.length
+            ? {target: target.uuid, text: changes.join('\n'), healing: Boolean(dano.isCura)}
+            : undefined;
+        await this.update(update, {tagmarDamageFeedback: feedback});
+        if (!dano.isCura && (olds[eh_str] > 0 || olds[ef_str] > 0)) {
+            const fx = game.modules.get("tagmar-token-fx");
+            if (fx?.active) await fx.api?.wakeFromDamage?.(this);
         }
     }
-    
+
+    _atualizarCura(update, token, resource) {
+        const pool = resource.toLowerCase() + (this.type === 'NPC' ? '_npc' : '');
+        const target = (token?.document ?? token)?.uuid;
+        const feedback = {target, healing: true, resource, pool, before: Number(this.system[pool].value)};
+        return this.update(update, {tagmarDamageFeedback: feedback});
+    }
+
+    _onUpdate(changed, options, userId) {
+        super._onUpdate(changed, options, userId);
+        const feedback = options.tagmarDamageFeedback;
+        if (!feedback?.target || !canvas.ready) return;
+        const token = canvas.tokens.get(feedback.target.split('.').at(-1));
+        if (!token?.isVisible || token.document.uuid !== feedback.target || token.actor?.uuid !== this.uuid) return;
+        let text = feedback.text;
+        if (feedback.healing && feedback.pool) {
+            const gained = changed.system?.[feedback.pool]?.value - feedback.before;
+            if (!Number.isFinite(gained) || gained <= 0) return;
+            text = feedback.resource + ' +' + gained;
+        }
+        canvas.interface.createScrollingText(token.center, text, {
+            fill: feedback.healing ? 'green' : 'red', fontFamily: 'GoudyMediaeval', strokeThickness: 2, stroke: 'black'
+        });
+    }
+
     _rollTeste(teste) {
         if (teste.name == "Atributo") {
             this._rollAtributo(teste.id);
@@ -458,6 +497,10 @@ export class tagmarActor extends Actor {
         }
         const atributoEfetivo = valor_teste / 4;
         if (Number.isFinite(atributoEfetivo)) habil = atributoEfetivo;
+        if (cat === "PER") {
+            const fx = game.modules.get("tagmar-token-fx");
+            if (fx?.active) valor_teste += fx.api?.perceptionCheckModifier?.(this) ?? 0;
+        }
         if (valor_teste < -7) valor_teste = -7;
         if (valor_teste <= 20) {
             let r = await new Roll("1d20").evaluate();

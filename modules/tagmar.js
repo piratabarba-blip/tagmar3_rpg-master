@@ -1,3 +1,4 @@
+import './focus-recovery.mjs';
 import {criticalCard,registerCriticalConsequences} from './critical-consequences.mjs';
 import {registerTroopSheet} from "./mass-combat/sheet.mjs";
 import {registerVehicleSheets} from "./vehicles/sheets.mjs";
@@ -235,7 +236,9 @@ Hooks.on("updateActor", async (actor, changes, _options, userId) => {
   if (!Number.isFinite(ef)) return;
 
   const defeatedStatus = CONFIG.specialStatusEffects?.DEFEATED ?? "dead";
-  const active = actor.type === "Tropa" ? ef <= 0 : ef < 0;
+  const fx = game.modules.get("tagmar-token-fx");
+  const minimumEF = fx?.active ? (fx.api?.bloodFuryEFMinimum?.(actor) ?? 0) : 0;
+  const active = actor.type === "Tropa" ? ef <= 0 : ef < minimumEF;
   if (actor.statuses.has(defeatedStatus) === active) return;
   await actor.toggleStatusEffect(defeatedStatus, {active, overlay: false});
 });
@@ -1005,7 +1008,7 @@ async function aplicarDanoPeloChat(event) {
         ui.notifications.warn(`Token "${nome}" ignorado: você não tem permissão para alterar essa ficha.`);
         continue;
       }
-      await actor._aplicarDano({valor: dano, isCura: cura, curaTipo, isCritico: critico}, token);
+      await actor._aplicarDano({valor: dano, isCura: cura, curaTipo, isCritico: critico, damageElement:button.dataset.damageType,damageTraits:(button.dataset.damageTraits??'').split(',').filter(Boolean)}, token);
     } catch (error) {
       console.error('Tagmar | Falha ao aplicar dano pelo chat', token.id, error);
       ui.notifications.error(`Não foi possível aplicar o dano/cura em "${nome}". Consulte o Console. Os outros tokens selecionados continuam sendo processados.`);
@@ -1654,5 +1657,5 @@ function rollItemMacro(itemName, extra) {
   const item = actor ? actor.items.find(i => i.name === itemName && i.type != "Pertence" && i.type != "Transporte" && i.type != "Defesa") : null;
   if (!item) return ui.notifications.warn(`O personagem selecionado não possui um Item chamado ${itemName}`);
   // Trigger the item roll
-  return item.rollTagmarItem();
+  return item.rollTagmarItem({fromSheet:true});
 }

@@ -1,3 +1,4 @@
+import {renderSkillTotals} from '../timedPenalties.mjs';
 import {activateWeaponGroupHelp, increaseWeaponGroup} from "./weapon-group-help.js";
 import {activateCharacterizations} from "./characterizations.js";
 import {getPortraitData, activatePortraitListeners, editPortrait} from "./portrait.js";
@@ -9,6 +10,7 @@ export default class tagmarAltSheet extends foundry.appv1.sheets.ActorSheet {
         this.lastItemsUpdate = [];
         return foundry.utils.mergeObject(super.defaultOptions, {
         classes: ["tagmar", "sheet", "actor"],
+        scrollY: [...(super.defaultOptions.scrollY ?? []), ".window-content", ".window-content > *", "form"],
         width: 900,
         height: 950,
         tabs: [{
@@ -19,6 +21,11 @@ export default class tagmarAltSheet extends foundry.appv1.sheets.ActorSheet {
         });
     }
     
+    _restoreScrollPositions(html) {
+        // Em uma atualização, o Foundry passa apenas o conteúdo interno da janela.
+        super._restoreScrollPositions(this.element?.length ? this.element : html);
+    }
+
     get template() {
         let gameSystem = game.system.id;
         let layout = game.settings.get(gameSystem, "sheetTemplate");
@@ -173,6 +180,7 @@ export default class tagmarAltSheet extends foundry.appv1.sheets.ActorSheet {
 
     activateListeners(html) {
         super.activateListeners(html);
+        renderSkillTotals(this.document, html[0], this.options.editable && this.document.isOwner);
         activatePortraitListeners(this, html);
         void activateWeaponGroupHelp(html[0]);
         activateCharacterizations(html[0], this.document);
@@ -250,6 +258,7 @@ export default class tagmarAltSheet extends foundry.appv1.sheets.ActorSheet {
 
         html.find('.toJournal').click(this._toJournal.bind(this));
 
+        html.find('.searchMagia').keyup(this._realcaMagia.bind(this));
         html.find('.rollable').click(this._onItemRoll.bind(this));
         html.find('.rollable').contextmenu(this._onItemRightButton.bind(this));
         html.find('.dano_rell').click(this._danoRell.bind(this));
@@ -356,7 +365,7 @@ export default class tagmarAltSheet extends foundry.appv1.sheets.ActorSheet {
             });
         } else if (this.document.type == "Personagem") {
             html.find('.searchPertence').keyup(this._realcaPertence.bind(this));
-            html.find('.searchMagia').keyup(this._realcaMagia.bind(this));
+
             html.find('.searchCombate').keyup(this._realcaCombate.bind(this));
             html.find('.searchHabilidade').keyup(this._realcaHablidade.bind(this));
             html.find('.searchEfeito').keyup(this._realcaEfeito.bind(this));
@@ -507,6 +516,20 @@ export default class tagmarAltSheet extends foundry.appv1.sheets.ActorSheet {
                                 dif_karma = karmaNovo - karmaAtual;
                                 changes['system.karma.value'] = parseInt(karmaNovo)
                             }
+                        }
+                        const fx = game.modules.get("tagmar-token-fx");
+                        const nightmares = descanso === "full" && fx?.active && fx.api?.blocksSleepRecovery?.(this.document);
+                        if (!nightmares && fx?.active && fx.api?.blocksProvidentialKarma?.(this.document)) {
+                            delete changes["system.karma.value"];
+                            dif_karma = 0;
+                            ui.notifications.info("Sonho Providencial impediu a recuperação de Karma durante o sono.");
+                        }
+                        if (nightmares) {
+                            delete changes["system.eh.value"];
+                            delete changes["system.eh.deficitFis"];
+                            delete changes["system.karma.value"];
+                            dif_eh = dif_karma = 0;
+                            ui.notifications.info("Pesadelo impediu a recuperação de EH e Karma durante o sono.");
                         }
                         this.document.update(changes);
                         let desc_text = "Completo";
@@ -860,7 +883,7 @@ export default class tagmarAltSheet extends foundry.appv1.sheets.ActorSheet {
         event.preventDefault();
         const search = $(event.target).val();
         let search_down = search.toLowerCase();
-        $(".magiaName").each(function(this_td, element) {
+        $(event.currentTarget).closest('.tab.magia').find('.magiaName').each(function(this_td, element) {
             let pertence = $(element).html();
             pertence = pertence.toLowerCase();
             let parente = $(element).closest('tr');
@@ -1218,7 +1241,7 @@ export default class tagmarAltSheet extends foundry.appv1.sheets.ActorSheet {
         let button = $(event.currentTarget);
         const li = button.parents(".item");
         const item = this.document.items.get(li.data("itemId"));
-        item.rollTagmarItem();
+        item.rollTagmarItem({fromSheet:true});
     }
 
     async _duplicateItem(event) {
@@ -1397,6 +1420,9 @@ export default class tagmarAltSheet extends foundry.appv1.sheets.ActorSheet {
         actorData.tecnica_fav = tecnica_fav;
         actorData.magia_fav = magia_fav;
         actorData.magias = magias;
+        const middle = Math.ceil(magias.length / 2);
+        actorData.spellColumns = [magias.slice(0, middle)];
+        if (middle < magias.length) actorData.spellColumns.push(magias.slice(middle));
         actorData.ficha = "Pontos";
         actorData.cd_aprim = false;
         actorData.ci_aprim = false;

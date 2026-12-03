@@ -68,8 +68,9 @@
                     </div>
                     <div class="col-md-2">
                         <select class="mediaeval" name="system.tipo" type="text" data-dtype="String" value="{{data.system.tipo}}" height="30">
-                        {{#selectOptions item.comb_tipos selected=data.system.tipo valueAttr="key"}}
-                        {{/selectOptions}}
+                        {{#each item.comb_tipos}}
+                        <option value="{{key}}" {{#if (eq key ../item.system.tipo)}}selected{{/if}}>{{#if key}}{{key}}{{else}}MAG (legado){{/if}}</option>
+                        {{/each}}
                         </select>
                     </div>
                     <div class="col-md-2">

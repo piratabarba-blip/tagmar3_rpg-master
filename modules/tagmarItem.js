@@ -1,10 +1,35 @@
-import {penaltyTotal} from './timedPenalties.mjs';
+import {skillColor, skillRollEntries, adjustmentsFor, shiftColor, totalOf, rollNote, finishRoll, sheetWeapon, rapidShots} from './rollDegrees.mjs';
+import {availableSpellEffects, spellCastCost, spendKarmaForChat} from "./spellEffectLevels.mjs";
+import {penaltyTotal,skillTest} from './timedPenalties.mjs';
 import {attackDialog} from "./vehicles/actions.mjs";
+const dreamApi=()=>{const fx=game.modules.get('tagmar-token-fx');return fx?.active?fx.api:null;};
+const dreamTraining=item=>dreamApi()?.providentialTraining?.(item)??{bonus:0,trained:false};
+const dreamNotes=item=>dreamApi()?.providentialNotes?.(item)??'';
+const dreamColor=(item,color)=>dreamApi()?.providentialColor?.(item,color)??color;
+const dreamForce=item=>{
+    const training=dreamTraining(item);
+    const base=training.trained&&Number(item.system.nivel)<=0?1+(Number(item.actor.system.atributos?.[item.system.ajuste?.atributo])||0):Number(item.system.fa);
+    return base+training.bonus;
+};
+import {migrateSpellEdition} from './edicoes-de-magias.mjs';
 export class tagmarItem extends Item {
+    static migrateData(source, ...args) {
+        migrateSpellEdition(source);
+        return super.migrateData(source, ...args);
+    }
 
     async prepareData() {
-        if (!this.isOwned) return;
+        if (!this.isOwned && this.type !== 'Combate') return;
         super.prepareData();
+        if (this.type === 'Combate' && this.system.tipo === 'CD') {
+            const {bonus, def_l, def_m, def_p} = this.system;
+            const equalColumns = Number.isFinite(Number(def_l)) && def_l != null && def_m != null && def_p != null &&
+                Number(def_l) === Number(def_m) && Number(def_l) === Number(def_p);
+            const name = this.name.trim().toLocaleLowerCase('pt-BR');
+            if (equalColumns && (bonus === 'AUR' || ['hálito de névoa', 'hálito elétrico', 'arma espectral'].includes(name))) {
+                this.system.tipo = 'MAG';
+            }
+        }
     }
 
     async evalHab(resultado) {
@@ -20,25 +45,26 @@ export class tagmarItem extends Item {
         return PrintResult;
     }
 
-    async habToChat(resultado, r, h_total, colunarolada) {
+    async habToChat(resultado, r, h_total, colunarolada, entries=[]) {
+        const raw=resultado; resultado=skillColor(raw,entries);
         let dadosColoridos = await import("/systems/"+game.system.id+"/modules/dadosColoridos.js");
-        let conteudo = "<h3 class='mediaeval rola'>Informações adicionais: </h3>" + "<div class='mediaeval rola rola_desc'>" + this.system.tarefAperf + "</div>";
-        let PrintResult = await this.evalHab(resultado);
+        let conteudo = "<h3 class='mediaeval rola'>Informações adicionais: </h3>" + "<div class='mediaeval rola rola_desc'>" + this.system.tarefAperf + dreamNotes(this) + "</div>";
+        let PrintResult = (await this.evalHab(resultado)) + rollNote(entries,raw,resultado);
         let coluna = "<h4 class='mediaeval rola'>Coluna:" + colunarolada + "</h4>";
         if (game.settings.get('tagmar_rpg', 'dadosColoridos')) {
             dadosColoridos.dadosColoridos(resultado, r);
         }
-        r.toMessage({
+        await r.toMessage({
             user: game.user.id,
             speaker: ChatMessage.getSpeaker({ actor: this.actor }),
             flavor: `<img src="${this.img}" style="display: block; margin-left: auto; margin-right: auto;" /><h2 class="mediaeval rola" style="text-align:center;">${this.name}: ${h_total}</h2>${conteudo}${coluna}${PrintResult}`
         });
     }
 
-    async habToChat2(vezes, h_total, tabela_resol, sobra) {
+    async habToChat2(vezes, h_total, tabela_resol, sobra, entries=[]) {
         let dados = [];
         let dadosColoridos = await import("/systems/"+game.system.id+"/modules/dadosColoridos.js");
-        let conteudo = "<h3 class='mediaeval rola'>Informações adicionais: </h3>" + "<div class='mediaeval rola rola_desc'>" + this.system.tarefAperf + "</div>";
+        let conteudo = "<h3 class='mediaeval rola'>Informações adicionais: </h3>" + "<div class='mediaeval rola rola_desc'>" + this.system.tarefAperf + dreamNotes(this) + "</div>";
         let melhor;
         let valor = 0;
         let m_valor = 0;
@@ -48,7 +74,8 @@ export class tagmarItem extends Item {
             await dados[x].evaluate();
             let coluna_tab = tabela_resol.filter(b => b[0] === 20);
             let resultado = coluna_tab[0][dados[x].total];
-            let PrintResult = await this.evalHab(resultado);
+            const raw=resultado; resultado=skillColor(raw,entries);
+            let PrintResult = (await this.evalHab(resultado))+rollNote(entries,raw,resultado);
             let color = "";
             switch (resultado) {
                 case 'verde':
@@ -101,7 +128,8 @@ export class tagmarItem extends Item {
             await dado.evaluate();
             let coluna_tab = tabela_resol.filter(b => b[0] === sobra);
             let resultado = coluna_tab[0][dado.total];
-            let PrintResult = await this.evalHab(resultado);
+            const raw=resultado; resultado=skillColor(raw,entries);
+            let PrintResult = (await this.evalHab(resultado))+rollNote(entries,raw,resultado);
             let color = "";
             switch (resultado) {
                 case 'verde':
@@ -148,7 +176,7 @@ export class tagmarItem extends Item {
         if (game.settings.get('tagmar_rpg', 'dadosColoridos')) {
             dadosColoridos.dadosColoridos(m_cor, melhor);
         }
-        melhor.toMessage({
+        await melhor.toMessage({
             user: game.user.id,
             speaker: ChatMessage.getSpeaker({ actor: this.actor }),
             flavor: `<img src="${this.img}" style="display: block; margin-left: auto; margin-right: auto;" /><h2 class="mediaeval rola" style="text-align:center;">${this.name}: ${h_total}</h2>${conteudo}`
@@ -157,36 +185,34 @@ export class tagmarItem extends Item {
 
     async rollHabilidade() {
         const tabela_resol = game.tagmar.tabela_resol;
-        let bonus_hab = this.actor.system.bonus_habil - penaltyTotal(this.actor, 'skill');
-        let h_total = 0;
-        if (this.system.nivel > 0){
-            h_total = this.system.total + bonus_hab;
-        } else {
-            // Uma Habilidade ainda não comprada é sempre testada na coluna -7.
-            // Atributo, bônus e penalidades só passam a compor o total após o nível 1.
-            h_total = -7;
-        }
-        if (h_total < -7) h_total = -7;
+        const entries=await skillRollEntries(this);
+        const blocked=entries.find(entry=>entry.blocked);
+        if (blocked) return ui.notifications.warn(blocked.name+' impede Liderança contra este alvo.');
+        const situational = entries.filter(e=>e.rollColumn).reduce((sum,e)=>sum+e.value,0);
+        const training=Math.max(0,...entries.map(e=>e.training || 0));
+        const fixed=entries.find(e=>Number.isFinite(e.fixedColumn));
+        const h_total = fixed ? fixed.fixedColumn : skillTest(this, undefined, this, situational, training).column;
         if (h_total <= 20) {
             let r = new Roll('1d20');
             await r.evaluate();
             let coluna_tab = tabela_resol.filter(b => b[0] === h_total);
             let resultado = coluna_tab[0][r.total];
-            await this.habToChat(resultado, r, h_total, coluna_tab[0][0]);
+            await this.habToChat(resultado, r, h_total, coluna_tab[0][0],entries);
         } else {
             let valor_hab = h_total % 20;
             if (valor_hab == 0) {
                 let vezes = h_total / 20;
-                await this.habToChat2(vezes, h_total, tabela_resol, 0);                
+                await this.habToChat2(vezes, h_total, tabela_resol, 0,entries);                
             } else if (valor_hab > 0) {
                 let vezes = parseInt(h_total / 20);
                 let sobra = h_total % 20;
-                await this.habToChat2(vezes, h_total, tabela_resol, sobra);
+                await this.habToChat2(vezes, h_total, tabela_resol, sobra,entries);
             }
         }
+        await finishRoll(entries);
     }
 
-    async magiaToChat() {
+    async magiaToChat(effectLevel, cost) {
         let itemId = `<h1 class="esconde" id="itemId" data-item-id="${this.id}">id</h1>`;
         let chatData = {
             user: game.user.id,
@@ -195,8 +221,9 @@ export class tagmarItem extends Item {
                 actor: this.actor
               })
         };
-        chatData.content = "<img src='"+ this.img +"' style='display: block; margin-left: auto; margin-right: auto;' /><h1 class='mediaeval rola' style='text-align: center;'>" + this.name + "</h1>" + "<h2 class='mediaeval rola' style='text-align: center'>Nível: " + this.system.nivel + "</h2>" + "<div class='mediaeval rola rola_desc'>" + this.system.efeito + "</div>";
-        ChatMessage.create(chatData);
+        chatData.content = "<img src='"+ this.img +"' style='display: block; margin-left: auto; margin-right: auto;' /><h1 class='mediaeval rola' style='text-align: center;'>" + this.name + "</h1>" + "<h2 class='mediaeval rola' style='text-align: center'>" + (effectLevel == null ? "Nível: " : "Efeito escolhido: ") + (effectLevel ?? this.system.nivel) + "</h2>" + "<div class='mediaeval rola rola_desc'>" + this.system.efeito + "</div>";
+        if (cost) chatData.content += `<p><strong>${cost.paymentMode === "manual" ? "Custo manual:" : "Karma gasto:"}</strong> ${cost.spent} · <strong>FA:</strong> ${cost.force}</p>${cost.paymentDescription ? "<p>" + cost.paymentDescription + "</p>" : ""}`;
+        return ChatMessage.create(chatData);
     }
 
     async tecnicaToChat(resultado, r, coluna_rolada) {
@@ -228,7 +255,7 @@ export class tagmarItem extends Item {
         if (pre_sim == "Sim") {
             pre_requisito = this.system.pre_requisito.tecnica;
         } else pre_requisito = this.system.pre_requisito.valor;
-        let conteudo = "<img src='"+ this.img +"' style='display: block; margin-left: auto; margin-right: auto;' /><h1 class='mediaeval rola' style='text-align: center;'>" + this.name + "</h1>" + "<h2 class='mediaeval rola' style='text-align: center'>Força de Ataque: " + this.system.fa + "</h2><p class='mediaeval rola_desc'><b>Mecânica:</b> <span>" + mecanica + "</span></p><p class='mediaeval rola_desc'><b>Duração:</b> <span>" + this.system.duracao.valor + " " + this.system.duracao.tipo + "</span></p><p class='mediaeval rola_desc'><b>Teste Resistência:</b> <span>" + this.system.teste + "</p><p class='mediaeval rola_desc'><b>Restrição:</b> <span>" + this.system.restricao + "</p><p class='mediaeval rola_desc'><b>Pré-requisito:</b> <span>" + pre_requisito + "</p>" + "<div class='mediaeval rola rola_desc'>" + this.system.descricao + "</div>";
+        let conteudo = "<img src='"+ this.img +"' style='display: block; margin-left: auto; margin-right: auto;' /><h1 class='mediaeval rola' style='text-align: center;'>" + this.name + "</h1>" + "<h2 class='mediaeval rola' style='text-align: center'>Força de Ataque: " + dreamForce(this) + "</h2><p class='mediaeval rola_desc'><b>Mecânica:</b> <span>" + mecanica + "</span></p><p class='mediaeval rola_desc'><b>Duração:</b> <span>" + this.system.duracao.valor + " " + this.system.duracao.tipo + "</span></p><p class='mediaeval rola_desc'><b>Teste Resistência:</b> <span>" + this.system.teste + "</p><p class='mediaeval rola_desc'><b>Restrição:</b> <span>" + this.system.restricao + "</p><p class='mediaeval rola_desc'><b>Pré-requisito:</b> <span>" + pre_requisito + "</p>" + "<div class='mediaeval rola rola_desc'>" + this.system.descricao + dreamNotes(this) + "</div>";
         if (resultado == "verde") PrintResult = "<h1 class='mediaeval rola' style='color: white; text-align:center;background-color:#91cf50;'>Verde - Falha</h1>";
         else if (resultado == "branco") PrintResult = "<h1 class='mediaeval rola' style='color: black; text-align:center;background-color:white;'>Branco - Rotineiro</h1>";
         else if (resultado == "amarelo") PrintResult = "<h1 class='mediaeval rola' style='color: black; text-align:center;background-color:#ffff00;'>Amarelo - Fácil</h1>";
@@ -276,7 +303,7 @@ export class tagmarItem extends Item {
         if (pre_sim == "Sim") {
             pre_requisito = this.system.pre_requisito.tecnica;
         } else pre_requisito = this.system.pre_requisito.valor;
-        let conteudo = "<img src='"+ this.img +"' style='display: block; margin-left: auto; margin-right: auto;' /><h1 class='mediaeval rola' style='text-align: center;'>" + this.name + "</h1>" + "<h2 class='mediaeval rola' style='text-align: center'>Força de Ataque: " + this.system.fa + "</h2><p class='mediaeval rola_desc'><b>Mecânica:</b> <span>" + mecanica + "</span></p><p class='mediaeval rola_desc'><b>Duração:</b> <span>" + this.system.duracao.valor + " " + this.system.duracao.tipo + "</span></p><p class='mediaeval rola_desc'><b>Teste Resistência:</b> <span>" + this.system.teste + "</p><p class='mediaeval rola_desc'><b>Restrição:</b> <span>" + this.system.restricao + "</p><p class='mediaeval rola_desc'><b>Pré-requisito:</b> <span>" + pre_requisito + "</p>" + "<div class='mediaeval rola rola_desc'>" + this.system.descricao + "</div>";
+        let conteudo = "<img src='"+ this.img +"' style='display: block; margin-left: auto; margin-right: auto;' /><h1 class='mediaeval rola' style='text-align: center;'>" + this.name + "</h1>" + "<h2 class='mediaeval rola' style='text-align: center'>Força de Ataque: " + dreamForce(this) + "</h2><p class='mediaeval rola_desc'><b>Mecânica:</b> <span>" + mecanica + "</span></p><p class='mediaeval rola_desc'><b>Duração:</b> <span>" + this.system.duracao.valor + " " + this.system.duracao.tipo + "</span></p><p class='mediaeval rola_desc'><b>Teste Resistência:</b> <span>" + this.system.teste + "</p><p class='mediaeval rola_desc'><b>Restrição:</b> <span>" + this.system.restricao + "</p><p class='mediaeval rola_desc'><b>Pré-requisito:</b> <span>" + pre_requisito + "</p>" + "<div class='mediaeval rola rola_desc'>" + this.system.descricao + dreamNotes(this) + "</div>";
         let melhor;
         let valor = 0;
         let m_valor = 0;
@@ -396,15 +423,16 @@ export class tagmarItem extends Item {
     }
 
     async rollTecnica_Combate() {
+        const training = dreamTraining(this);
         const semNivelAmbiental = this.flags?.tagmarSync?.environmentalTechnique === true && Number(this.system.nivel) <= 0;
-        if (Number(this.system.nivel) <= 0 && !semNivelAmbiental) {
+        if (Number(this.system.nivel) <= 0 && !semNivelAmbiental && !training.trained) {
             ui.notifications.warn(`É necessário possuir nível em ${this.name} para usar esta Técnica de Combate.`);
             return;
         }
         const tabela_resol = game.tagmar.tabela_resol;
         let mecanica = this.system.mecanica;
         if (mecanica == 2) { // Rolar dados
-            let fa = semNivelAmbiental ? -7 : this.system.fa;
+            let fa = semNivelAmbiental && !training.trained ? -7 : dreamForce(this);
             if (fa < -7) fa = -7;
             if (fa <= 20) {
                 let r = new Roll('1d20');
@@ -462,11 +490,11 @@ export class tagmarItem extends Item {
         if (pre_sim == "Sim") {
             pre_requisito = this.system.pre_requisito.tecnica;
         } else pre_requisito = this.system.pre_requisito.valor;
-        chatData.content = "<img src='"+ this.img +"' style='display: block; margin-left: auto; margin-right: auto;' /><h1 class='mediaeval rola' style='text-align: center;'>" + this.name + "</h1>" + "<h2 class='mediaeval rola' style='text-align: center'>Força de Ataque: " + this.system.fa + "</h2><p class='mediaeval rola_desc'><b>Mecânica:</b> <span>" + mecanica + "</span></p><p class='mediaeval rola_desc'><b>Duração:</b> <span>" + this.system.duracao.valor + " " + this.system.duracao.tipo + "</span></p><p class='mediaeval rola_desc'><b>Teste Resistência:</b> <span>" + this.system.teste + "</p><p class='mediaeval rola_desc'><b>Restrição:</b> <span>" + this.system.restricao + "</p><p class='mediaeval rola_desc'><b>Pré-requisito:</b> <span>" + pre_requisito + "</p>" + "<div class='mediaeval rola rola_desc'>" + this.system.descricao + "</div>";
+        chatData.content = "<img src='"+ this.img +"' style='display: block; margin-left: auto; margin-right: auto;' /><h1 class='mediaeval rola' style='text-align: center;'>" + this.name + "</h1>" + "<h2 class='mediaeval rola' style='text-align: center'>Força de Ataque: " + dreamForce(this) + "</h2><p class='mediaeval rola_desc'><b>Mecânica:</b> <span>" + mecanica + "</span></p><p class='mediaeval rola_desc'><b>Duração:</b> <span>" + this.system.duracao.valor + " " + this.system.duracao.tipo + "</span></p><p class='mediaeval rola_desc'><b>Teste Resistência:</b> <span>" + this.system.teste + "</p><p class='mediaeval rola_desc'><b>Restrição:</b> <span>" + this.system.restricao + "</p><p class='mediaeval rola_desc'><b>Pré-requisito:</b> <span>" + pre_requisito + "</p>" + "<div class='mediaeval rola rola_desc'>" + this.system.descricao + dreamNotes(this) + "</div>";
         ChatMessage.create(chatData);
     }
 
-    _chatActionButtons(valor, critico, falha = false) {
+    _chatActionButtons(valor, critico, falha = false, resolvedDamageType) {
         const healTarget = this.flags?.tagmarSync?.healTarget;
         if (healTarget) {
             if (falha) return {button: "", buttonC: ""};
@@ -493,14 +521,14 @@ export class tagmarItem extends Item {
 
         let button = "";
         let buttonC = "";
-        if (!critico && valor != 0) button = `<button class="aplicarDano mediaeval" data-critico="false" data-cura="false" data-dano="${valor}">Aplicar Dano</button>`;
+        if (!critico && valor != 0) button = `<button class="aplicarDano mediaeval" data-critico="false" data-cura="false" data-damage-traits="${(game.modules.get('tagmar-token-fx')?.api?.weaponTraits?.(this)??[]).join(',')}" data-damage-type="${foundry.utils.escapeHTML(resolvedDamageType??game.modules.get('tagmar-token-fx')?.api?.weaponDamageType?.(this)??'')}" data-dano="${valor}">Aplicar Dano</button>`;
         if (!critico && valor != 0) buttonC = `<button class="aplicarDano mediaeval" data-critico="false" data-cura="true" data-cura-tipo="EH" data-dano="${valor}">Aplicar Cura EH</button>`;
         if (critico) {
             button = `<p>
-                <button class="aplicarDano mediaeval" data-critico="true" data-cura="false" data-dano="${this.system.dano.d25}">Aplicar 25% Dano</button>
-                <br><button class="aplicarDano mediaeval" data-critico="true" data-cura="false" data-dano="${this.system.dano.d50}">Aplicar 50% Dano</button>
-                <br><button class="aplicarDano mediaeval" data-critico="true" data-cura="false" data-dano="${this.system.dano.d75}">Aplicar 75% Dano</button>
-                <br><button class="aplicarDano mediaeval" data-critico="true" data-cura="false" data-dano="${this.system.dano.d100}">Aplicar 100% Dano</button>
+                <button class="aplicarDano mediaeval" data-critico="true" data-cura="false" data-damage-traits="${(game.modules.get('tagmar-token-fx')?.api?.weaponTraits?.(this)??[]).join(',')}" data-damage-type="${foundry.utils.escapeHTML(resolvedDamageType??game.modules.get('tagmar-token-fx')?.api?.weaponDamageType?.(this)??'')}" data-dano="${this.system.dano.d25}">Aplicar 25% Dano</button>
+                <br><button class="aplicarDano mediaeval" data-critico="true" data-cura="false" data-damage-traits="${(game.modules.get('tagmar-token-fx')?.api?.weaponTraits?.(this)??[]).join(',')}" data-damage-type="${foundry.utils.escapeHTML(resolvedDamageType??game.modules.get('tagmar-token-fx')?.api?.weaponDamageType?.(this)??'')}" data-dano="${this.system.dano.d50}">Aplicar 50% Dano</button>
+                <br><button class="aplicarDano mediaeval" data-critico="true" data-cura="false" data-damage-traits="${(game.modules.get('tagmar-token-fx')?.api?.weaponTraits?.(this)??[]).join(',')}" data-damage-type="${foundry.utils.escapeHTML(resolvedDamageType??game.modules.get('tagmar-token-fx')?.api?.weaponDamageType?.(this)??'')}" data-dano="${this.system.dano.d75}">Aplicar 75% Dano</button>
+                <br><button class="aplicarDano mediaeval" data-critico="true" data-cura="false" data-damage-traits="${(game.modules.get('tagmar-token-fx')?.api?.weaponTraits?.(this)??[]).join(',')}" data-damage-type="${foundry.utils.escapeHTML(resolvedDamageType??game.modules.get('tagmar-token-fx')?.api?.weaponDamageType?.(this)??'')}" data-dano="${this.system.dano.d100}">Aplicar 100% Dano</button>
             </p>`;
         }
         return {button, buttonC};
@@ -834,7 +862,7 @@ export class tagmarItem extends Item {
                 dano_novo = this.system.dano.d25 + ( (vez-1) * dif );
                 break;
         }
-        let coluna = "<h4 class='mediaeval rola'>Coluna: " + coluna_rolada + "</h4>";
+        let coluna = "<h4 class='mediaeval rola'>Coluna: " + valor_tabela + "</h4>";
         let ajuste_text = "<h1 class='mediaeval rola' style='text-align: center;'>AAC20: " + ajusteDano + "%</h1>";
         const healTarget = this.flags?.tagmarSync?.healTarget;
         if (healTarget) dano_novo = Math.ceil(dano_novo);
@@ -859,16 +887,55 @@ export class tagmarItem extends Item {
         else if (!critico) Hooks.callAll('tagmar_combate_roll', {coluna: coluna_rolada, user: game.user, dano: dano_novo, actor: this.actor});
     }
 
-    async rollCombate() {
+    incomingAttackPenalties(target) {
+        const entries = [];
+        const add = (name, amount) => {
+            const value = -Math.abs(Math.trunc(Number(amount)));
+            if (Number.isFinite(value) && value) entries.push({name, value, degree:false});
+        };
+        for (const item of target?.items ?? []) {
+            if (item.type === 'Efeito' && item.system.ativo && item.system.atributo === 'Penalidade para quem atacar') add(item.name, item.system.valor);
+        }
+        for (const effect of target?.effects ?? []) {
+            const timer = effect.flags?.['tagmar-token-fx']?.spellTimer;
+            if (!timer || effect.disabled || effect.isSuppressed || timer.expired || timer.endedByRM) continue;
+            let amount = timer.incomingAttackPenalty;
+            if (amount == null && /^Adrenalina (1|3|5|7|9)$/i.test(effect.name) && timer.bonuses?.some(b => b.attribute === 'GROUP:manobra')) {
+                amount = Number(effect.name.split(' ').at(-1));
+            }
+            if (!amount) continue;
+            const now = timer.clock === 'world' ? game.time.worldTime : game.modules.get('tagmar-calendario')?.api?.getAbsoluteSeconds?.();
+            if (Number.isFinite(timer.endsAt) && Number.isFinite(now) && now >= timer.endsAt) continue;
+            add(effect.name, amount);
+        }
+        return entries;
+    }
+
+    async rollCombate(shot=0, techniqueEntries=[]) {
+        const entries=sheetWeapon(this)?[...techniqueEntries,...adjustmentsFor(this,shot)]:[];
+        if (this.flags?.['tagmar-token-fx']?.conjuredWeapon) {
+            ui.notifications.warn("Use o FX para resolver ataques com armas conjuradas.");
+            return;
+        }
         if (this.flags?.tagmarSync?.healingMode === "fixed") {
             await this._curaFixaToChat();
             return;
+        }
+        const targets = [...(game.user.targets ?? [])].filter(token => token?.actor);
+        if (game.user.targets?.size && !targets.length) {
+            ui.notifications.warn("Marque um alvo com ficha para atacar.");
+            return;
+        }
+        const sceneId = globalThis.canvas?.scene?.id;
+        const targetId = targets.length === 1 ? targets[0].id : null;
+        if (targetId && !this.flags?.tagmarSync?.healTarget && !this.flags?.tagmarSync?.healingMode) {
+            entries.push(...this.incomingAttackPenalties(targets[0].actor));
         }
         const tabela_resol = game.tagmar.tabela_resol;
         let municao = this.system.municao;
         let muni_usada = 0;
         if (municao > 0) {
-            if (this.system.tipo == "")  muni_usada = this.system.nivel;
+            if (this.system.tipo == "" || this.getFlag("tagmar_rpg", "municaoPorNivel")) muni_usada = this.system.nivel;
             else muni_usada = 1;
             municao -= muni_usada;
             if (this.system.municao != municao) await this.update({"system.municao": municao});
@@ -886,12 +953,14 @@ export class tagmarItem extends Item {
         else if (bonus_cat == "FOR") bonus_ajustev = this.actor.system.atributos.FOR;
         else if (bonus_cat == "AGI") bonus_ajustev = this.actor.system.atributos.AGI;
         else if (bonus_cat == "PER") bonus_ajustev = this.actor.system.atributos.PER; 
-        let total_l = this.system.nivel + bonus_ajustev + this.system.bonus_magico + this.system.def_l;
-        let total_m = this.system.nivel + bonus_ajustev + this.system.bonus_magico + this.system.def_m;
-        let total_p = this.system.nivel + bonus_ajustev + this.system.bonus_magico + this.system.def_p;
+        const training = dreamTraining(this);
+        const level = (training.trained && this.system.nivel <= 0 ? 1 : this.system.nivel) + training.bonus;
+        let total_l = level + bonus_ajustev + this.system.bonus_magico + this.system.def_l;
+        let total_m = level + bonus_ajustev + this.system.bonus_magico + this.system.def_m;
+        let total_p = level + bonus_ajustev + this.system.bonus_magico + this.system.def_p;
         const cat_def = this.actor.system.inf_ataque.cat_def;
         let valor_tabela = 0;
-        if (this.system.nivel > 0) {
+        if (this.system.nivel > 0 || training.trained) {
             if (cat_def == "L") valor_tabela = total_l + (this.actor.system.inf_ataque.bonus - penaltyTotal(this.actor, 'combat')) - this.actor.system.inf_ataque.valor_def;
             else if (cat_def == "M") valor_tabela = total_m + (this.actor.system.inf_ataque.bonus - penaltyTotal(this.actor, 'combat')) - this.actor.system.inf_ataque.valor_def;
             else if (cat_def == "P") valor_tabela = total_p + (this.actor.system.inf_ataque.bonus - penaltyTotal(this.actor, 'combat')) - this.actor.system.inf_ataque.valor_def;
@@ -899,38 +968,65 @@ export class tagmarItem extends Item {
             valor_tabela = -7;
         }
         if (this.system.tipo == "" || this.system.tipo == "MAG") valor_tabela = total_l + (this.actor.system.inf_ataque.bonus - penaltyTotal(this.actor, 'combat')); // Magia de Ataque
+        if (Number.isFinite(training.column)) valor_tabela = training.column;
+        valor_tabela += totalOf(entries,false);
         if (valor_tabela < -7) valor_tabela = -7; // Abaixo da Tabela
         let r = new Roll("1d20");
         await r.evaluate();
         let Dresult = r.total;
+        let resultado;
         if (valor_tabela <= 20) {
             let coluna_tab = tabela_resol.filter(b => b[0] === valor_tabela);
-            let resultado = coluna_tab[0][Dresult];
+            const raw=dreamColor(this,coluna_tab[0][Dresult]);
+            resultado=shiftColor(raw,totalOf(entries,true),true);
+            municao_text+=rollNote(entries,raw,resultado,shot);
             await this.combateToChat(coluna_tab[0][0], resultado, puni_25, puni_50, puni_75, puni_100, r, municao_text, valor_tabela);
         } else {
             let coluna_t = valor_tabela % 20;
             if (coluna_t == 0) coluna_t = 20;
             const ajusteDano = parseInt((valor_tabela-coluna_t)/20) * 50;
             let coluna_tab = tabela_resol.filter(b => b[0] === coluna_t);
-            let resultado = coluna_tab[0][Dresult];
+            const raw=dreamColor(this,coluna_tab[0][Dresult]);
+            resultado=shiftColor(raw,totalOf(entries,true),true);
+            municao_text+=rollNote(entries,raw,resultado,shot);
             await this.combateToChatPlus(coluna_tab[0][0], resultado, puni_25, puni_50, puni_75, puni_100, r, municao_text, valor_tabela, ajusteDano);
         }
+        await finishRoll(entries);
+        Hooks.callAll('tagmar_attackResolved', this, {color: resultado, sceneId, targetId}, game.user);
     }
 
-    async rollTagmarItem() {
+    async rollTagmarItem({effectLevel, karmaSpent, paymentMode, fromSheet} = {}) {
+        if (effectLevel !== undefined &&
+            (!this.actor || !this.isOwner || !availableSpellEffects(this).includes(effectLevel))) {
+            ui.notifications.warn("Este efeito não está disponível para este personagem.");
+            return;
+        }
+        if (this.type === "Tecnica_Combate" && this.name.trim().toLowerCase() === "disparo rápido" && this.system.nivel > 0) return rapidShots(this);
         if (this.type === "Arma_Guerra") return attackDialog(this);
         const fx = game.modules.get('tagmar-token-fx');
         if (fx?.active && typeof fx.api?.handleItemUse === 'function') {
-            try { if (await fx.api.handleItemUse(this)) return; }
+            try { if (await fx.api.handleItemUse(this, {effectLevel, karmaSpent, paymentMode})) return; }
             catch (error) { ui.notifications.error(error.message); console.error('Tagmar | FX da magia', error); return; }
         }
-        Hooks.callAll('tagmar_itemRoll', this, game.user);
+        if (fromSheet && karmaSpent === undefined && this.type === 'Magia' && this.isOwner && availableSpellEffects(this).length) return this.sheet.render(true);
+        if (karmaSpent !== undefined) {
+            try { spellCastCost(this, effectLevel, karmaSpent); }
+            catch (error) { ui.notifications.warn(error.message); return; }
+        }
+        Hooks.callAll('tagmar_itemRoll', this, game.user, effectLevel);
         if (this.type === "Habilidade") {
-            this.rollHabilidade();
+            await this.rollHabilidade();
         } else if (this.type === "Magia") {
-            this.magiaToChat();
+            if (karmaSpent === undefined) await this.magiaToChat(effectLevel);
+            else {
+                try {
+                    await spendKarmaForChat(this, effectLevel, karmaSpent, cost => this.magiaToChat(effectLevel, cost), paymentMode);
+                } catch (error) {
+                    ui.notifications.warn(error.message);
+                }
+            }
         } else if (this.type === "Combate") {
-            this.rollCombate();
+            await this.rollCombate();
         } else if (this.type == "Tecnica_Combate") {
             this.rollTecnica_Combate();
         }

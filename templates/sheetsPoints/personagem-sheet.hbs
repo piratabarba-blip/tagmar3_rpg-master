@@ -96,10 +96,10 @@
                 </div>
                 <div class="row dados">         <!--Segunda Linha-->
                     <div class="col-md-2 col-4">
-                        <label><h4 class="mediaeval">Classe Social:</h4></label>
+                        <label><h4 class="mediaeval" style="text-align:center">Classe Social:</h4></label>
                     </div>
                     <div class="col-md-2 col-8">
-                        <input name="system.classe_social" type="text" value="{{data.system.classe_social}}" height="30" title="Suas atitutes demonstram sua falta de classe."/>
+                        <input style="text-align:center" name="system.classe_social" type="text" value="{{data.system.classe_social}}" height="30" title="Suas atitutes demonstram sua falta de classe."/>
                     </div>
                     <div class="col-md-2 col-4">
                         <label><h4 class="mediaeval">Especialização:</h4></label>
@@ -111,36 +111,32 @@
                         </select>
                     </div>
                     <div class="col-md-1 col-4">
-                        <label><h4 class="mediaeval">Idade:</h4></label>
+                        <label><h4 class="mediaeval" style="text-align:center">Idade:</h4></label>
                     </div>
                     <div class="col-md-1 col-8">
-                        <input name="system.idade" type="number" value="{{data.system.idade}}" height="30" title="Só isso? Parece bem mais velho."/>
+                        <input style="text-align:center" name="system.idade" type="number" value="{{data.system.idade}}" height="30" title="Só isso? Parece bem mais velho."/>
                     </div>
                 </div>
                 <div class="row dados">         <!--Terceira Linha-->
                     <div class="col-md-2 col-4">
-                        <h4 class="mediaeval">Altura(m):</h4>
+                        <h4 class="mediaeval" style="text-align:center">Altura(m):</h4>
                     </div>
                     <div class="col-md-2 col-8">
-                        <input name="system.altura" type="text" value="{{data.system.altura}}" height="30" title="Altura do personagem, não a sua."/>
+                        <input style="text-align:center" name="system.altura" type="text" value="{{data.system.altura}}" height="30" title="Altura do personagem, não a sua."/>
                     </div>
-                    <div class="col-md-1 col-4">
-                        <h4 class="mediaeval">Peso(Kg):</h4>
+                    <div class="col-md-2 col-4">
+                        <h4 class="mediaeval" style="text-align:center">Peso(Kg):</h4>
+                    </div>
+                    <div class="col-md-3 col-8">
+                        <input style="text-align:center;width:85%" name="system.peso" type="number" value="{{data.system.peso}}" height="30" title="Não adianta encolher a barriga."/>
+                    </div>
+                    <div class="col-md-1 col-4" style="text-align: right;">
+                        <h4 class="mediaeval" style="text-align:center">Carga (kg):</h4>
                     </div>
                     <div class="col-md-2 col-8">
-                        <input style="margin-left: 25px;"  name="system.peso" type="number" value="{{data.system.peso}}" height="30" title="Não adianta encolher a barriga."/>
-                    </div>
-                    <div class="col-md-2 col-4" style="text-align: right;">
-                        <h4 class="mediaeval">Carga(Kg):</h4>
-                    </div>
-                    <div class="col-md-2 col-6">
-                        <input title="Carga Máxima: 20Kg p/ ponto de FOR" name="system.carga.value" type="number" value="{{toFixed data.system.carga.value 2}}" height="30" readonly/>
-                    </div>
-                    <div class="col-md-1 col-2">
+                        <input title="Carga Máxima: 20Kg p/ ponto de FOR" style="text-align:center" name="system.carga.value" type="number" value="{{toFixed data.system.carga.value 2}}" height="30" readonly/>
                         {{#if data.system.carga.sobrecarga}}
                             <i class="fas fa-weight-hanging sobrepeso" style="text-align: center;"><h4 class="mediaeval">+{{toFixed data.system.carga.valor_s 2}}Kg</h4></i>
-                        {{else}}
-                            <i class="fas fa-weight-hanging sobrepeso hiddenT"></i>
                         {{/if}}
                     </div>
                 </div>
@@ -211,7 +207,7 @@
                     </div>
                 </div>
                 <div class="row dados"> <!--Aqui fica confuso-->
-                    <div class="col-md-10">
+                    <div class="col-md-12">
                         <div class="row">
                             <div class="col-md-4">
                                 <table>
@@ -275,74 +271,43 @@
                             </div>
                         </div>
                         <div class="row">
-                            <div class="col-md-8">
-                                <table>
+                            <div class="col-md-9">
+                                <table style="width:100%;table-layout:fixed">
                                     <tr style="text-align: left;">
                                         <th width="100px" style="text-align: center;"><a title="Descansar" class="descansar" style=""><i class="fas fa-bed"></i></a></th>
-                                        <th width="50px" class="mediaeval"><a class="dano_rell" data-tipo="EF">EF</a></th>
-                                        <th width="50px" class="mediaeval"><a class="dano_rell" data-tipo="EH">EH</a></th>
-                                        <th width="50px" class="mediaeval"><a class="dano_rell" data-tipo="KARMA">Karma</a></th>
-                                        <th width="50px" class="mediaeval"><a class="dano_rell" data-tipo="FOCUS">Focus</a></th>
-                                        <th width="50px" class="mediaeval"><a class="dano_rell" data-tipo="ABS">Absorção</a></th>
+                                        <th class="mediaeval"><a class="dano_rell" data-tipo="EF">EF</a></th>
+                                        <th class="mediaeval"><a class="dano_rell" data-tipo="EH">EH</a></th>
+                                        <th class="mediaeval"><a class="dano_rell" data-tipo="ABS">Absorção</a></th>
+                                        <th scope="col" class="mediaeval" style="white-space:nowrap" title="Absorção especial das proteções ativas">Ab. Magia</th>
+                                        <th class="mediaeval"><a class="dano_rell" data-tipo="KARMA">Karma</a></th>
+                                        <th class="mediaeval"><a class="dano_rell" data-tipo="FOCUS">Focus</a></th>
                                     </tr>
                                     <tr>
                                         <th class="mediaeval">Valor Máximo</th>
                                         <td> <input name="system.ef.max" type="number" value="{{data.system.ef.max}}" title="Que EF mixuruca." readonly/> </td>
                                         <td> <input name="system.eh.max" type="number" value="{{data.system.eh.max}}" title="Energia Heróica"/> </td>
+                                        <td> <input name="system.absorcao.max" type="number" value="{{data.system.absorcao.max}}" title="Está naqueles dias? Para máxima absorção use absorvente Intimus." readonly/> </td>
+                                        <td><input type="number" data-armor-special="max" aria-label="Absorção especial máxima" value="0" readonly></td>
                                         <td> <input class="ipKarmaMax" name="system.karma.max" type="number" value="{{data.system.karma.max}}" title="Karma" readonly/> </td>
                                         <td> <input name="system.focus.max" type="number" value="{{data.system.focus.max}}" title="Você tem Focus?"/> </td>
-                                        <td> <input name="system.absorcao.max" type="number" value="{{data.system.absorcao.max}}" title="Está naqueles dias? Para máxima absorção use absorvente Intimus." readonly/> </td>
                                     </tr>
                                     <tr>
                                         <th class="mediaeval">Valor Atual</th>
                                         <td> <input name="system.ef.value" type="number" value="{{data.system.ef.value}}" title="Cuidado com um crítico.Sê vai morrer eim!" />  </td>
                                         <td> <input name="system.eh.value" type="number" value="{{data.system.eh.value}}" title="Aqui tem corajem!"/> </td>
+                                        <td> <input name="system.absorcao.value" type="number" value="{{data.system.absorcao.value}}" title="No seu caso é melhor usar fraldas Pampers."/> </td>
+                                        <td><input type="number" data-armor-special="value" aria-label="Absorção especial atual" value="0" readonly></td>
                                         <td> <input name="system.karma.value" type="number" value="{{data.system.karma.value}}" title="Karma ou carma é um termo de uso religioso dentro das doutrinas budista, xintoísta, hinduísta, jainista, sique e teosófica. Em cada uma dessas doutrinas, o termo tem um sentido próprio. -Wikipédia"/> </td>
                                         <td> <input name="system.focus.value" type="number" value="{{data.system.focus.value}}" title="Focus 2013 semi-novo R$39.900,00."/> </td>
-                                        <td> <input name="system.absorcao.value" type="number" value="{{data.system.absorcao.value}}" title="No seu caso é melhor usar fraldas Pampers."/> </td>
                                     </tr>
                                 </table>
                             </div>
-                            <div class="col-md-4" style="margin-top:16px;">
+                            <div class="col-md-3">
                                 <table>
                                     <caption class="mediaeval">Velocidade / Iniciativa</caption>
-                                    <tr style="text-align: left;">
-                                        <th class="mediaeval" style="width: 50px;">V.Base</th>
-                                        <th class="mediaeval" style="width: 50px;">V.B.E</th>
-                                        <th class="mediaeval" style="width: 50px;"><a class="rolarIniciativa" title="Rolar Iniciativa">Iniciativa</a></th>
-                                    </tr>
-                                    <tr>
-                                        <td><input title="Velocidade Base." name="system.vb" type="number" value="{{data.system.vb}}" readonly/></td> 
-                                        <td><input name="system.vbe" type="number" value="{{data.system.vbe}}" title="Você voa? Você nada? Coloca ai e não enche o saco!" /></td>
-                                        <td><input name="system.iniciativa" type="number" value="{{data.system.iniciativa}}" title="Valor para testar Iniciativa."/></td>
-                                    </tr>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-2">
-                        <div class="row">
-                            <div class="col-md-12">
-                                <table>
-                                    <caption class="mediaeval">Moedas</caption>
-                                    <tr style="text-align: center;height: 28px;">
-                                        <th class="mediaeval">M.O</th>
-                                    </tr>
-                                    <tr style="text-align: center;">
-                                        <td><input name="system.dinheiro.mo" type="number" value="{{data.system.dinheiro.mo}}" title="Moedas de Ouro"/></td>
-                                    </tr>
-                                    <tr style="text-align: center;height: 28px;">
-                                        <th class="mediaeval">M.P</th>
-                                    </tr>
-                                    <tr style="text-align: center;">
-                                        <td><input name="system.dinheiro.mp" type="number" value="{{data.system.dinheiro.mp}}" title="Moedas de Prata"/></td>
-                                    </tr>
-                                    <tr style="text-align: center;height: 28px;">
-                                        <th class="mediaeval">M.C</th>
-                                    </tr>
-                                    <tr style="text-align: center;">
-                                        <td><input name="system.dinheiro.mc" type="number" value="{{data.system.dinheiro.mc}}" title="Moedas de Cobre"/></td>
-                                    </tr>
+                                    <tr><th scope="row" class="mediaeval" style="text-align:left">V.Base</th><td><input title="Velocidade Base." name="system.vb" style="text-align:center" type="number" value="{{data.system.vb}}" readonly/></td></tr>
+                                    <tr><th scope="row" class="mediaeval" style="text-align:left">V.B.E</th><td><input name="system.vbe" style="text-align:center" type="number" value="{{data.system.vbe}}" title="Você voa? Você nada? Coloca ai e não enche o saco!" /></td></tr>
+                                    <tr><th scope="row" class="mediaeval" style="text-align:left"><a class="rolarIniciativa" title="Rolar Iniciativa">Iniciativa</a></th><td><input name="system.iniciativa" style="text-align:center" type="number" value="{{data.system.iniciativa}}" title="Valor para testar Iniciativa."/></td></tr>
                                 </table>
                             </div>
                         </div>
@@ -401,22 +366,24 @@
                     </div>
                 </div>
                 <div class="row dados">
-                    <div class="col-md-4" style="text-align: center;"><h2 class="fairyDust">Profissional</h2></div>
-                    <div class="col-md-4" style="text-align: center;"><h2 class="fairyDust">Manobra</h2></div>
-                    <div class="col-md-4" style="text-align: center;"><h2 class="fairyDust">Conhecimento</h2></div>
+                    <div class="col-md-4" style="text-align: center;"><h2 class="fairyDust tagmar-skill-group-heading">Profissional <input type="text" class="mediaeval" data-skill-group="profissional" data-label="Profissional" value="0" autocomplete="off" spellcheck="false"></h2></div>
+                    <div class="col-md-4" style="text-align: center;"><h2 class="fairyDust tagmar-skill-group-heading">Manobra <input type="text" class="mediaeval" data-skill-group="manobra" data-label="Manobra" value="0" autocomplete="off" spellcheck="false"></h2></div>
+                    <div class="col-md-4" style="text-align: center;"><h2 class="fairyDust tagmar-skill-group-heading">Conhecimento <input type="text" class="mediaeval" data-skill-group="conhecimento" data-label="Conhecimento" value="0" autocomplete="off" spellcheck="false"></h2></div>
                 </div>
                 <div class="row dados">
                     <div class="col-md-4">
                         <table>
                             <tr style="text-align: left;">
                                 <th class="mediaeval">Habilidade</th>
+                                <th class="mediaeval" title="Bônus ou penalidade individual">B/P</th>
                                 <th class="mediaeval"><a class="clickHab">Total</a></th>
                                 <th class="mediaeval" style="text-align: right;">Editar</th>
                             </tr>
                             {{#each actor.h_prof as |h_prof|}}      <!--Habilidades Profissionais-->
                             <tr class="item" data-item-id="{{h_prof.id}}">
-                                <td class="mediaeval habName" style="min-width:140px;"><a class="rollable mediaeval dragable" data-item-id="{{h_prof.id}}" title="Rolar Habilidade">{{h_prof.name}}</a></td>
-                                <td class="mediaeval habTotal">{{#if h_prof.system.nao_rolar_sem_nivel}}{{#ifle h_prof.system.nivel 0}}<i class="fa-solid fa-ban"></i>{{/ifle}}{{#ifgr h_prof.system.nivel 0}}{{h_prof.system.total}}{{/ifgr}}{{else}}{{h_prof.system.total}}{{/if}}</td>
+                                <td class="mediaeval habName"><a class="rollable mediaeval dragable" data-item-id="{{h_prof.id}}" title="Rolar Habilidade">{{h_prof.name}}</a></td>
+                                <td><input class="mediaeval" type="text" data-skill-bonus autocomplete="off" spellcheck="false"></td>
+                                <td class="mediaeval habTotal" data-skill-total>{{#if h_prof.system.nao_rolar_sem_nivel}}{{#ifle h_prof.system.nivel 0}}<i class="fa-solid fa-ban"></i>{{/ifle}}{{#ifgr h_prof.system.nivel 0}}{{h_prof.system.total}}{{/ifgr}}{{else}}{{h_prof.system.total}}{{/if}}</td>
                                 <td class="mediaeval habNivel esconde">{{h_prof.system.nivel}}</td>
                                 <td style="text-align: right;">
                                     <div class="item-controls">
@@ -435,13 +402,15 @@
                         <table>
                             <tr style="text-align: left;">
                                 <th class="mediaeval">Habilidade</th>
+                                <th class="mediaeval" title="Bônus ou penalidade individual">B/P</th>
                                 <th class="mediaeval"><a class="clickHab">Total</a></th>
                                 <th class="mediaeval" style="text-align: right;">Editar</th>
                             </tr>
                             {{#each actor.h_man as |h_man|}}        <!--Habilidades Manuais-->
                             <tr class="item" data-item-id="{{h_man.id}}">
-                                <td class="mediaeval habName" style="min-width:140px;"><a class="rollable mediaeval dragable" data-roll="{{h_man.total}}" data-item-id="{{h_man.id}}" title="Rolar Habilidade">{{h_man.name}}</a></td>
-                                <td class="mediaeval habTotal">{{#if h_man.system.nao_rolar_sem_nivel}}{{#ifle h_man.system.nivel 0}}<i class="fa-solid fa-ban"></i>{{/ifle}}{{#ifgr h_man.system.nivel 0}}{{h_man.system.total}}{{/ifgr}}{{else}}{{h_man.system.total}}{{/if}}</td>
+                                <td class="mediaeval habName"><a class="rollable mediaeval dragable" data-roll="{{h_man.total}}" data-item-id="{{h_man.id}}" title="Rolar Habilidade">{{h_man.name}}</a></td>
+                                <td><input class="mediaeval" type="text" data-skill-bonus autocomplete="off" spellcheck="false"></td>
+                                <td class="mediaeval habTotal" data-skill-total>{{#if h_man.system.nao_rolar_sem_nivel}}{{#ifle h_man.system.nivel 0}}<i class="fa-solid fa-ban"></i>{{/ifle}}{{#ifgr h_man.system.nivel 0}}{{h_man.system.total}}{{/ifgr}}{{else}}{{h_man.system.total}}{{/if}}</td>
                                 <td class="mediaeval habNivel esconde">{{h_man.system.nivel}}</td>
                                 <td style="text-align: right;">
                                     <div class="item-controls">
@@ -460,13 +429,15 @@
                         <table>
                             <tr style="text-align: left;">
                                 <th class="mediaeval">Habilidade</th>
+                                <th class="mediaeval" title="Bônus ou penalidade individual">B/P</th>
                                 <th class="mediaeval"><a class="clickHab">Total</a></th>
                                 <th class="mediaeval" style="text-align: right;">Editar</th>
                             </tr>
                             {{#each actor.h_con as |h_con|}}        <!--Habilidades de Conhecimento-->
                             <tr class="item" data-item-id="{{h_con.id}}">
-                                <td class="mediaeval habName" style="min-width:140px;"><a class="rollable mediaeval dragable" data-item-id="{{h_con.id}}" title="Rolar Habilidade">{{h_con.name}}</a></td>
-                                <td class="mediaeval habTotal">{{#if h_con.system.nao_rolar_sem_nivel}}{{#ifle h_con.system.nivel 0}}<i class="fa-solid fa-ban"></i>{{/ifle}}{{#ifgr h_con.system.nivel 0}}{{h_con.system.total}}{{/ifgr}}{{else}}{{h_con.system.total}}{{/if}}</td>
+                                <td class="mediaeval habName"><a class="rollable mediaeval dragable" data-item-id="{{h_con.id}}" title="Rolar Habilidade">{{h_con.name}}</a></td>
+                                <td><input class="mediaeval" type="text" data-skill-bonus autocomplete="off" spellcheck="false"></td>
+                                <td class="mediaeval habTotal" data-skill-total>{{#if h_con.system.nao_rolar_sem_nivel}}{{#ifle h_con.system.nivel 0}}<i class="fa-solid fa-ban"></i>{{/ifle}}{{#ifgr h_con.system.nivel 0}}{{h_con.system.total}}{{/ifgr}}{{else}}{{h_con.system.total}}{{/if}}</td>
                                 <td class="mediaeval habNivel esconde">{{h_con.system.nivel}}</td>
                                 <td style="text-align: right;">
                                     <div class="item-controls">
@@ -483,22 +454,24 @@
                     </div>
                 </div>
                 <div class="row dados">
-                    <div class="col-md-4" style="text-align: center;"><h2 class="fairyDust">Subterfúgio</h2></div>
-                    <div class="col-md-4" style="text-align: center;"><h2 class="fairyDust">Influência</h2></div>
-                    <div class="col-md-4" style="text-align: center;"><h2 class="fairyDust">Geral</h2></div>
+                    <div class="col-md-4" style="text-align: center;"><h2 class="fairyDust tagmar-skill-group-heading">Subterfúgio <input type="text" class="mediaeval" data-skill-group="subterfugio" data-label="Subterfúgio" value="0" autocomplete="off" spellcheck="false"></h2></div>
+                    <div class="col-md-4" style="text-align: center;"><h2 class="fairyDust tagmar-skill-group-heading">Influência <input type="text" class="mediaeval" data-skill-group="influencia" data-label="Influência" value="0" autocomplete="off" spellcheck="false"></h2></div>
+                    <div class="col-md-4" style="text-align: center;"><h2 class="fairyDust tagmar-skill-group-heading">Geral <input type="text" class="mediaeval" data-skill-group="geral" data-label="Geral" value="0" autocomplete="off" spellcheck="false"></h2></div>
                 </div>
                 <div class="row dados">
                     <div class="col-md-4">
                         <table>
                             <tr style="text-align: left;">
                                 <th class="mediaeval">Habilidade</th>
+                                <th class="mediaeval" title="Bônus ou penalidade individual">B/P</th>
                                 <th class="mediaeval"><a class="clickHab">Total</a></th>
                                 <th class="mediaeval" style="text-align: right;">Editar</th>
                             </tr>
                             {{#each actor.h_sub as |h_sub|}}    <!--Habilidades de Subterfúgio-->
                             <tr class="item" data-item-id="{{h_sub.id}}">
-                                <td class="mediaeval habName" style="min-width:140px;"><a class="rollable mediaeval dragable" data-item-id="{{h_sub.id}}" title="Rolar Habilidade">{{h_sub.name}}</a></td>
-                                <td class="mediaeval habTotal">{{#if h_sub.system.nao_rolar_sem_nivel}}{{#ifle h_sub.system.nivel 0}}<i class="fa-solid fa-ban"></i>{{/ifle}}{{#ifgr h_sub.system.nivel 0}}{{h_sub.system.total}}{{/ifgr}}{{else}}{{h_sub.system.total}}{{/if}}</td>
+                                <td class="mediaeval habName"><a class="rollable mediaeval dragable" data-item-id="{{h_sub.id}}" title="Rolar Habilidade">{{h_sub.name}}</a></td>
+                                <td><input class="mediaeval" type="text" data-skill-bonus autocomplete="off" spellcheck="false"></td>
+                                <td class="mediaeval habTotal" data-skill-total>{{#if h_sub.system.nao_rolar_sem_nivel}}{{#ifle h_sub.system.nivel 0}}<i class="fa-solid fa-ban"></i>{{/ifle}}{{#ifgr h_sub.system.nivel 0}}{{h_sub.system.total}}{{/ifgr}}{{else}}{{h_sub.system.total}}{{/if}}</td>
                                 <td class="mediaeval habNivel esconde">{{h_sub.system.nivel}}</td>
                                 <td style="text-align: right;">
                                     <div class="item-controls">
@@ -517,13 +490,15 @@
                         <table>
                             <tr style="text-align: left;">
                                 <th class="mediaeval">Habilidade</th>
+                                <th class="mediaeval" title="Bônus ou penalidade individual">B/P</th>
                                 <th class="mediaeval"><a class="clickHab">Total</a></th>
                                 <th class="mediaeval" style="text-align: right;">Editar</th>
                             </tr>
                             {{#each actor.h_inf as |h_inf|}}    <!--Habilidades de Influência-->
                             <tr class="item" data-item-id="{{h_inf.id}}">
-                                <td class="mediaeval habName" style="min-width:140px;"><a class="rollable mediaeval dragable" data-item-id="{{h_inf.id}}" title="Rolar Habilidade">{{h_inf.name}}</a></td>
-                                <td class="mediaeval habTotal">{{#if h_inf.system.nao_rolar_sem_nivel}}{{#ifle h_inf.system.nivel 0}}<i class="fa-solid fa-ban"></i>{{/ifle}}{{#ifgr h_inf.system.nivel 0}}{{h_inf.system.total}}{{/ifgr}}{{else}}{{h_inf.system.total}}{{/if}}</td>
+                                <td class="mediaeval habName"><a class="rollable mediaeval dragable" data-item-id="{{h_inf.id}}" title="Rolar Habilidade">{{h_inf.name}}</a></td>
+                                <td><input class="mediaeval" type="text" data-skill-bonus autocomplete="off" spellcheck="false"></td>
+                                <td class="mediaeval habTotal" data-skill-total>{{#if h_inf.system.nao_rolar_sem_nivel}}{{#ifle h_inf.system.nivel 0}}<i class="fa-solid fa-ban"></i>{{/ifle}}{{#ifgr h_inf.system.nivel 0}}{{h_inf.system.total}}{{/ifgr}}{{else}}{{h_inf.system.total}}{{/if}}</td>
                                 <td class="mediaeval habNivel esconde">{{h_inf.system.nivel}}</td>
                                 <td style="text-align: right;">
                                     <div class="item-controls">
@@ -542,13 +517,15 @@
                         <table>
                             <tr style="text-align: left;">
                                 <th class="mediaeval">Habilidade</th>
+                                <th class="mediaeval" title="Bônus ou penalidade individual">B/P</th>
                                 <th class="mediaeval"><a class="clickHab">Total</a></th>
                                 <th class="mediaeval" style="text-align: right;">Editar</th>
                             </tr>
                             {{#each actor.h_geral as |h_geral|}}        <!--Habilidades Gerais-->
                             <tr class="item" data-item-id="{{h_geral.id}}">
-                                <td class="mediaeval habName" style="min-width:140px;"><a class="rollable mediaeval dragable" data-item-id="{{h_geral.id}}" title="Rolar Habilidade">{{h_geral.name}}</a></td>
-                                <td class="mediaeval habTotal">{{#if h_geral.system.nao_rolar_sem_nivel}}{{#ifle h_geral.system.nivel 0}}<i class="fa-solid fa-ban"></i>{{/ifle}}{{#ifgr h_geral.system.nivel 0}}{{h_geral.system.total}}{{/ifgr}}{{else}}{{h_geral.system.total}}{{/if}}</td>
+                                <td class="mediaeval habName"><a class="rollable mediaeval dragable" data-item-id="{{h_geral.id}}" title="Rolar Habilidade">{{h_geral.name}}</a></td>
+                                <td><input class="mediaeval" type="text" data-skill-bonus autocomplete="off" spellcheck="false"></td>
+                                <td class="mediaeval habTotal" data-skill-total>{{#if h_geral.system.nao_rolar_sem_nivel}}{{#ifle h_geral.system.nivel 0}}<i class="fa-solid fa-ban"></i>{{/ifle}}{{#ifgr h_geral.system.nivel 0}}{{h_geral.system.total}}{{/ifgr}}{{else}}{{h_geral.system.total}}{{/if}}</td>
                                 <td class="mediaeval habNivel esconde">{{h_geral.system.nivel}}</td>
                                 <td style="text-align: right;">
                                     <div class="item-controls">
@@ -941,30 +918,32 @@
                 </div>
                 <div class="row dados">
                     <div class="col-md-12">
+                        <div class="spell-columns">
+                        {{#each actor.spellColumns as |spells|}}
                         <table>                             <!--Tabela de Magias-->
-                            {{#idfind document.system.combos "Magias"}}
+                            {{#idfind @root.document.system.combos "Magias"}}
                             <tr style="text-align: left;">
-                                <th width="50px"></th>
+                                <th class="spell-icon"></th>
                                 <th class="mediaeval"><a class="showImg" data-item-id="Magias">Magia</a></th>
                                 <th class="mediaeval">Nível</th>
                                 <th class="mediaeval">Total</th>
                                 <th class="mediaeval" style="text-align: right;">Editar</th>
                             </tr>
-                            {{#each actor.magias as |magia|}}
+                            {{#each spells as |magia|}}
                             <tr class="item" data-item-id="{{magia.id}}">
                                 <td class="mediaeval">
                                     <a class="rollable dragable" data-item-id="{{magia.id}}" title="Clique para usar Magia.">
                                         <img class="imgItem" src="{{magia.img}}"/>
                                     </a>
                                 </td>
-                                <td class="mediaeval magiaName" style="min-width: 380px;">
+                                <td class="mediaeval magiaName">
                                     <a class="rollable dragable" data-item-id="{{magia.id}}" title="Clique para usar Magia.">{{magia.name}}</a>
                                 </td>
                                 <td class="mediaeval">{{magia.system.nivel}}</td>
                                 <td class="mediaeval">{{magia.system.total.valor}}</td>
                                 <td style="text-align: right;">
                                     <div class="item-controls">
-                                        {{#iflw magia.system.nivel actor.system.estagio}}
+                                        {{#iflw magia.system.nivel @root.actor.system.estagio}}
                                             <a class="item-control item-upp" title="Comprar 1 Nível"><i class="fas fa-plus-circle"></i></a>
                                         {{/iflw}}
                                         <a class="item-control item-edit" title="Editar"><i class="fas fa-edit"></i></a>
@@ -974,23 +953,23 @@
                             </tr>
                             {{/each}}
                             {{/idfind}}
-                            {{#ifind document.system.combos "Magias"}}
+                            {{#ifind @root.document.system.combos "Magias"}}
                             <tr style="text-align: left;">
                                 <th class="mediaeval"><a class="showImg" data-item-id="Magias">Magia</a></th>
                                 <th class="mediaeval">Nível</th>
                                 <th class="mediaeval">Total</th>
                                 <th class="mediaeval" style="text-align: right;">Editar</th>
                             </tr>
-                            {{#each actor.magias as |magia|}}
+                            {{#each spells as |magia|}}
                             <tr class="item" data-item-id="{{magia.id}}">
-                                <td class="mediaeval magiaName" style="min-width: 400px;">
+                                <td class="mediaeval magiaName">
                                     <a class="rollable dragable" data-item-id="{{magia.id}}" title="Clique para usar Magia.">{{magia.name}}</a>
                                 </td>
                                 <td class="mediaeval">{{magia.system.nivel}}</td>
                                 <td class="mediaeval">{{magia.system.total.valor}}</td>
                                 <td style="text-align: right;">
                                     <div class="item-controls">
-                                        {{#iflw magia.system.nivel actor.system.estagio}}
+                                        {{#iflw magia.system.nivel @root.actor.system.estagio}}
                                             <a class="item-control item-upp" title="Comprar 1 Nível"><i class="fas fa-plus-circle"></i></a>
                                         {{/iflw}}
                                         <a class="item-control item-edit" title="Editar"><i class="fas fa-edit"></i></a>
@@ -1001,10 +980,18 @@
                             {{/each}}
                             {{/ifind}}
                         </table>
+                        {{/each}}
+                        </div>
                     </div>
                 </div>
             </div>
             <div class="tab pertences container" data-group="primary" data-tab="pertences">     <!--Tab Pertences-->
+                <div class="mediaeval" style="display: flex; align-items: center; gap: 0.75em; margin-bottom: 0.5em;">
+                    <strong>Moedas</strong>
+                    <label>M.O. <input name="system.dinheiro.mo" type="number" style="width: 6em;" value="{{data.system.dinheiro.mo}}" title="Moedas de Ouro"/></label>
+                    <label>M.P. <input name="system.dinheiro.mp" type="number" style="width: 6em;" value="{{data.system.dinheiro.mp}}" title="Moedas de Prata"/></label>
+                    <label>M.C. <input name="system.dinheiro.mc" type="number" style="width: 6em;" value="{{data.system.dinheiro.mc}}" title="Moedas de Cobre"/></label>
+                </div>
                 <div class='row dados'>
                     <div class="col-md-1">
                         <a class="newPertence mediaeval" title="Criar novo item de Pertence."><i class="fas fa-user-plus"></i>Add</a>

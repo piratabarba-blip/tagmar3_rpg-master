@@ -2,7 +2,7 @@
   "id": "tagmar_rpg",
   "title": "Tagmar XXX",
   "description": "Sistema simples para Tagmar 3.0.",
-  "version": "2.7.0-v14.1-rc.77",
+  "version": "2.7.0-v14.1-rc.78",
   "relationships": {
     "requires": [
       {
@@ -62,14 +62,6 @@
           "minimum": "0.8.4",
           "maximum": "0.8.4"
         }
-      },
-      {
-        "id": "tagmar-token-fx",
-        "type": "module",
-        "manifest": "https://raw.githubusercontent.com/piratabarba-blip/modulos_foundry/v14/tagmar-token-fx/module.json",
-        "compatibility": {
-          "minimum": "1.5.1"
-        }
       }
     ],
     "recommends": [
@@ -99,6 +91,15 @@
         "compatibility": {
           "minimum": "0.3.0"
         }
+      },
+      {
+        "id": "tagmar-token-fx",
+        "type": "module",
+        "manifest": "https://raw.githubusercontent.com/piratabarba-blip/modulos_foundry/v14/tagmar-token-fx/module.json",
+        "compatibility": {
+          "minimum": "1.5.2"
+        },
+        "reason": "Automação e animações opcionais para as magias."
       }
     ]
   },
@@ -153,7 +154,7 @@
       "name": "personagens-xxx",
       "label": "Tagmar XXX — Personagens Prontos",
       "system": "tagmar_rpg",
-      "path": "packs/personagens-xxx",
+      "path": "packs/personagens-xxx-medidas",
       "type": "Actor",
       "ownership": {
         "PLAYER": "OBSERVER",
@@ -164,7 +165,7 @@
       "name": "criando-fichas-t3er",
       "label": "Tagmar — Criação de Fichas (Edição Sincronizada)",
       "system": "tagmar_rpg",
-      "path": "packs/criando-fichas-t3er",
+      "path": "packs/criando-fichas-t3er-revisado",
       "type": "Item",
       "ownership": {
         "PLAYER": "OBSERVER",
@@ -219,7 +220,7 @@
       "name": "criaturas-t3er",
       "label": "Criaturas de Tagmar — Edição Oficial Sincronizada",
       "system": "tagmar_rpg",
-      "path": "packs/criaturas-t3er",
+      "path": "packs/criaturas-t3er-medidas",
       "type": "Actor",
       "ownership": {
         "PLAYER": "NONE",
@@ -241,7 +242,7 @@
       "name": "terras-selvagens-t3er",
       "label": "Terras Selvagens — Criação de Fichas (Edição Sincronizada)",
       "system": "tagmar_rpg",
-      "path": "packs/terras-selvagens-t3er",
+      "path": "packs/terras-selvagens-t3er-revisado",
       "type": "Item",
       "ownership": {
         "PLAYER": "OBSERVER",
@@ -263,7 +264,7 @@
       "name": "criando-fichas",
       "label": "Tagmar — Criação de Fichas (Edição Antiga — Desatualizada)",
       "system": "tagmar_rpg",
-      "path": "packs/criando-fichas",
+      "path": "packs/criando-fichas-revisado",
       "type": "Item",
       "ownership": {
         "PLAYER": "OBSERVER",
@@ -274,7 +275,7 @@
       "name": "criaturas-e-arquetipos-sem-tecnicas",
       "label": "Criaturas e Arquétipos (Edição Antiga — Desatualizada)",
       "system": "tagmar_rpg",
-      "path": "packs/criaturas-e-arquetipos-sem-tecnicas",
+      "path": "packs/criaturas-e-arquetipos-sem-tecnicas-medidas",
       "type": "Actor",
       "ownership": {
         "PLAYER": "NONE",
@@ -285,7 +286,7 @@
       "name": "terras-selvagens",
       "label": "Terras Selvagens (Edição Antiga — Desatualizada)",
       "system": "tagmar_rpg",
-      "path": "packs/terras-selvagens",
+      "path": "packs/terras-selvagens-revisado",
       "type": "Item",
       "ownership": {
         "PLAYER": "OBSERVER",
@@ -340,5 +341,5 @@
   },
   "url": "https://github.com/piratabarba-blip/tagmar3_rpg-master",
   "manifest": "https://raw.githubusercontent.com/piratabarba-blip/tagmar3_rpg-master/refs/heads/v14/system.json",
-  "download": "https://github.com/piratabarba-blip/tagmar3_rpg-master/releases/download/v2.7.0-v14.1-rc.77/system.zip"
+  "download": "https://github.com/piratabarba-blip/tagmar3_rpg-master/releases/download/v2.7.0-v14.1-rc.78/system.zip"
 }
