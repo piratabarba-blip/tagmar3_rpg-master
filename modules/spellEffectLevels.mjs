@@ -89,7 +89,9 @@ export function spellKarmaLimits(item) {
     const actor = item.actor;
     const {path, available} = personalPools(actor);
     const stage = Math.max(0, Math.trunc(Number(actor.system.estagio) || 0));
-    return {path, available, stage, paymentMode: paymentMode(actor), max: Math.min(stage, available, Math.max(0, Number(item.system.nivel) || 0))};
+    const spellLimit = Math.max(0, Number(item.system.nivel) || 0);
+    const max = actor.type === "NPC" ? Math.min(available, spellLimit) : Math.min(stage, available, spellLimit);
+    return {path, available, stage, paymentMode: paymentMode(actor), max};
 }
 
 export function spellAttackForce(item, spent) {

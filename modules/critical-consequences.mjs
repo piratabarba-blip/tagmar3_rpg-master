@@ -131,8 +131,11 @@ export async function synchronizeConsequences(actors,game=globalThis.game){
  if(!game.user?.isGM||primary&&primary.id!==game.user.id)return;
  const now=calendarNow(game);
  for(const actor of actors){
-  // A transformation may have retired this synthetic Actor since it was tracked.
-  if(actor.isToken&&actor.token?.actor!==actor)continue;
+  // A transformation or deletion may leave a stale synthetic Actor in the tracker.
+  if(actor.isToken){
+   const token=actor.token,scene=token?.parent;
+   if(token?.actor!==actor||!scene||game.scenes?.get(scene.id)?.tokens?.get(token.id)!==token)continue;
+  }
   for(const effect of list(actor.effects)){
   const record=stateOf(effect);if(!record)continue;
   if(effect.disabled||record.endedReason){if(!effect.flags?.[S]?.[K]?.consequence)await effect.update({[recordPath]:record});continue;}
@@ -254,4 +257,5 @@ export function registerCriticalConsequences(){
  Hooks.on('updateWorldTime',sync);Hooks.on('updateSetting',s=>{if(s.key?.startsWith('tagmar-calendario.'))sync();});
  Hooks.once('ready',scan);Hooks.on('canvasReady',scan);Hooks.on('updateUser',sync);
  Hooks.on('deleteActor',actor=>trackedActors.delete(actor.uuid));
+ Hooks.on('deleteToken',token=>{if(token.actor?.isToken)trackedActors.delete(token.actor.uuid);});
 }
