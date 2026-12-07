@@ -558,8 +558,8 @@ O projeto original de Marcos Walker está disponível em: https://github.com/mar
 
 O código original permanece sob a licença aplicável indicada em [LICENSE.md](LICENSE.md). Textos, regras, nomes e demais conteúdos derivados do Tagmar seguem a licença oficial **CC BY-NC-SA 3.0 Brasil**.
 
-- Projeto Tagmar: https://tagmar.com.br/
-- Licenciamento oficial: https://tagmar.com.br/Licenciamento.aspx
+- Consulta ao acervo do Tagmar Zero: https://tagmarzero.com/zeropedia/
+- Licença do conteúdo: https://creativecommons.org/licenses/by-nc-sa/3.0/br/
 - Foundry Virtual Tabletop: https://foundryvtt.com/
 
 Módulos, imagens, fontes e demais recursos de terceiros mantêm suas licenças e créditos próprios. O uso pessoal desta edição não concede autorização para redistribuir recursos de terceiros; confira a origem e as permissões antes de compartilhar conteúdo.

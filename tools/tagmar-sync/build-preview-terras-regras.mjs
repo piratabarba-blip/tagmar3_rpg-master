@@ -29,7 +29,7 @@ async function pageHtml(pageName) {
 function prepareOfficialHtml(html, page) {
   return `<section class="tagmar-terras-regras">
 ${html
-  .replace(/http:\/\/www\.tagmar\.com\.br\/Images\/wiki\/MapaPlanar\.jpg/gi, "systems/tagmar_rpg/assets/tagmar-site/mapa-planar.jpg")
+    .replace(/https?:\/\/[^"\s<>]+\/Images\/wiki\/MapaPlanar\.jpg/gi, "systems/tagmar_rpg/assets/tagmar-site/mapa-planar.jpg")
   .replace(/<p>\s*<\/p>/gi, "")
   .replace(/<h1>([\s\S]*?)<\/h2>/gi, "<h1>$1</h1>")
   .replace(/<h3>([\s\S]*?)<\/h2>/gi, "<h3>$1</h3>")}

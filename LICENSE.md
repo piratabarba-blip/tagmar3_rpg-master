@@ -12,7 +12,7 @@ Texto integral da licença: https://www.gnu.org/licenses/gpl-3.0.html
 
 Textos, regras, nomes, fichas, imagens, compêndios e demais materiais derivados do projeto Tagmar seguem a licença oficial **Creative Commons Atribuição-NãoComercial-CompartilhaIgual 3.0 Brasil (CC BY-NC-SA 3.0 BR)**.
 
-Licenciamento oficial: https://tagmar.com.br/Licenciamento.aspx
+Licença do conteúdo: https://creativecommons.org/licenses/by-nc-sa/3.0/br/
 
 Texto legal: https://creativecommons.org/licenses/by-nc-sa/3.0/br/legalcode
 

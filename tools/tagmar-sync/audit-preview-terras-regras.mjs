@@ -18,7 +18,7 @@ if (new Set(allIds).size !== allIds.length) errors.push("Há IDs duplicados no p
 for (const document of documents) {
   if (!folders.some((folder) => folder._id === document.folder)) errors.push(`${document.name}: pasta inválida`);
   if (document.pages.length !== 1 || !pages.some((page) => page._id === document.pages[0])) errors.push(`${document.name}: página vinculada inválida`);
-  if (!document.flags?.tagmarSync?.sourceUrl?.startsWith("https://tagmar.com.br/")) errors.push(`${document.name}: fonte oficial ausente`);
+  if (!document.flags?.tagmarSync?.sourceUrl?.startsWith("https://tagmarzero.com/zeropedia/")) errors.push(`${document.name}: fonte oficial ausente`);
 }
 for (const page of pages) {
   const content = page.text?.content ?? "";

@@ -18,7 +18,7 @@ if (new Set(items.map((item) => item._id)).size !== items.length) errors.push("I
 for (const item of items) {
   const sync = item.flags?.tagmarSync;
   if (!folders.some((folder) => folder._id === item.folder)) errors.push(`${item.name}: pasta inválida`);
-  if (!sync?.sourceUrl?.startsWith("https://tagmar.com.br/") || !sync?.sourceHash) errors.push(`${item.name}: fonte incompleta`);
+  if (!sync?.sourceUrl?.startsWith("https://tagmarzero.com/zeropedia/") || !sync?.sourceHash) errors.push(`${item.name}: fonte incompleta`);
   if (!sync?.magicalOrigin || !sync?.rarity || !sync?.objectType) errors.push(`${item.name}: metadados oficiais incompletos`);
   if (!String(item.system?.descricao ?? "").includes("Fonte oficial:")) errors.push(`${item.name}: descrição ou fonte ausente`);
   if (!String(item.img ?? "").startsWith("icons/")) errors.push(`${item.name}: imagem não nativa do Foundry`);

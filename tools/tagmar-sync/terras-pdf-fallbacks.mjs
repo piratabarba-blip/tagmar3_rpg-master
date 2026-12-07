@@ -1,4 +1,4 @@
-export const TERRAS_ATS_PDF_URL = "https://tagmar.com.br/downloads/Tagmar%20-%20Livro%20ATS.pdf";
+export const TERRAS_ATS_PDF_URL = "https://tagmarzero.com/zeropedia/#busca?q=Terras%20Selvagens";
 
 export const TERRAS_ATS_PDF_FALLBACKS = [
   {

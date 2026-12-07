@@ -10,7 +10,7 @@ const ROOT_FOLDER_NAME = "Tesouros em Tagmar";
 const ANCESTRAL_MAGIC_LIMITS = [11, 13, 15, 17, 19, 20, 23, 25, 27, 30];
 const PROPERTY_EXISTENCE_CHANCES = [15, 22, 30, 39, 49, 60, 71, 81, 90, 97];
 const TREASURE_SOCKET = `system.${SYSTEM_ID}`;
-const CURSE_SOURCE_URL = "https://tagmar.com.br/wiki/Default.aspx?PageName=Magia+-+Maldi%C3%A7%C3%B5es";
+const CURSE_SOURCE_URL = "https://tagmarzero.com/zeropedia/#verbete/magia-M070-169";
 const PHYSICAL_OBJECT_WORDS = /^(amuleto|anel|arma|armadura|bracelete|brinco|broche|cajado|cetro|colar|coroa|escudo|espada|elmo|joia|medalh[aã]o|pingente|po[cç][aã]o|tiara)\b/i;
 const CURSE_SEPARATION_TIMES = [
   { minimumLevel: 1, values: ["1 hora", "3 horas", "6 horas"] },

@@ -1,44 +1,16 @@
-# Sincronização com a TagmarPedia
+# Comparação dos compêndios com a ZeroPédia
 
-Este diretório contém a base do atualizador dos compêndios do Tagmar 3 para Foundry VTT.
+A fonte editorial é o repositório TAGMAR-ZERO, diretório dados. Atualize o checkout antes da comparação. O relatório lista a página no Zero, os documentos homônimos do Foundry e as diferenças de texto para revisão. Edições homônimas podem exigir conferência manual.
 
-## Princípios
+Em PowerShell, com TAGMAR_FOUNDRY_MODULES apontando para a pasta node_modules do Foundry:
 
-- A fonte é sempre uma página pública do site oficial `tagmar.com.br`.
-- O processo não altera o site oficial e limita as consultas a uma por segundo.
-- Criaturas e arquétipos não fazem parte da primeira etapa.
-- Nenhum pack do Foundry é alterado durante a descoberta.
-- Cada página recebe uma assinatura SHA-256 para detectar mudanças.
-- A conversão futura preservará IDs estáveis e incluirá URL de origem e atribuição.
-- Mudanças serão revisadas e testadas antes da publicação.
+    node tools/tagmar-sync/sync.mjs --zero=C:/projetos/TAGMAR-ZERO --nome="Bola de Fogo"
 
-## Uso
+Use --foundry=<pasta do sistema> para comparar a outra edição. Use --write somente para aceitar uma base completa em .cache/tagmar-zero. A coleta não escreve nas fichas. O agendamento é administrado separadamente.
 
-Com Node.js 18 ou superior:
+## Geração histórica a partir de snapshots locais
 
-```powershell
-node tools/tagmar-sync/sync.mjs
-```
-
-O comando acima apenas compara o site com o último snapshot local. Para aceitar a versão consultada como nova base:
-
-```powershell
-node tools/tagmar-sync/sync.mjs --write
-```
-
-Durante o desenvolvimento, é possível limitar a consulta:
-
-```powershell
-node tools/tagmar-sync/sync.mjs --category=magias --limit=3
-```
-
-Para atualizar apenas as páginas de índice e organização de uma categoria:
-
-```powershell
-node tools/tagmar-sync/sync.mjs --category=magias --indexes-only --write
-```
-
-O snapshot fica em `.cache/tagmar-sync/` e não é versionado. Os próximos componentes transformarão o conteúdo aprovado em dados intermediários e, por fim, nos packs do Foundry V14.
+Os exemplos abaixo documentam o formato da importação anterior. O relatório da ZeroPédia é independente dessas prévias HTML.
 
 ## Prévia de documentos
 
@@ -300,4 +272,3 @@ node tools/tagmar-sync/audit-preview-terras-regras.mjs
 node tools/tagmar-sync/write-preview-terras-regras-pack.mjs
 ```
 
-O sincronizador consulta primeiro o endpoint oficial `rest.aspx`, que devolve o conteúdo limpo do verbete, e usa `Default.aspx` como alternativa. A opção `--skip-errors` registra eventuais falhas e preserva qualquer cópia válida já armazenada, sem inventar conteúdo nem interromper a atualização das demais páginas.

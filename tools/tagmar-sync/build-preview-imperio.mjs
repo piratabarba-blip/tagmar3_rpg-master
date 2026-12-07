@@ -75,9 +75,7 @@ function absolutizeOfficialUrls(html, pageUrl) {
 
 function prepareOfficialHtml(html, page) {
   const portable = absolutizeOfficialUrls(html, page.url)
-    .replace(/<p>\s*<\/p>/gi, "")
-    .replace(/http:\/\/www\.tagmar\.com\.br/gi, "https://tagmar.com.br")
-    .replace(/http:\/\/tagmar\.com\.br/gi, "https://tagmar.com.br");
+    .replace(/<p>\s*<\/p>/gi, "");
   return `<section class="tagmar-imperio-referencia">
 ${portable}
 <hr>

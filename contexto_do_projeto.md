@@ -6,11 +6,11 @@ Projeto: **Tagmar para Foundry VTT V14**
 
 ## Mensagem inicial para o Codex do outro computador
 
-> Leia este arquivo inteiro antes de alterar qualquer coisa. Continue o projeto a partir da versão `2.7.0-v14.1-rc.8`, sem refazer a migração V13/V14 e sem modificar os compêndios clássicos. Preserve todas as automações que já existem no sistema e não crie novas automações sem aprovação e teste explícitos. Use o site oficial do Tagmar como fonte principal, o endpoint `rest.aspx` quando disponível e PDFs oficiais apenas como fallback documentado. Trabalhe somente no repositório `piratabarba-blip/tagmar3_rpg-master`; o repositório original de Marcos Walker deve permanecer inalterado. Antes de editar packs LevelDB, feche completamente o Foundry. Faça mudanças pequenas, valide no Foundry V14 e mantenha checkpoints no Git.
+> Leia este arquivo inteiro antes de alterar qualquer coisa. Continue o projeto a partir da versão `2.7.0-v14.1-rc.8`, sem refazer a migração V13/V14 e sem modificar os compêndios clássicos. Preserve todas as automações que já existem no sistema e não crie novas automações sem aprovação e teste explícitos. Use o catálogo do Tagmar Zero como fonte de comparação e a ZeroPédia para as consultas. Trabalhe somente no repositório `piratabarba-blip/tagmar3_rpg-master`; o repositório original de Marcos Walker deve permanecer inalterado. Antes de editar packs LevelDB, feche completamente o Foundry. Faça mudanças pequenas, valide no Foundry V14 e mantenha checkpoints no Git.
 
 ## Objetivo geral
 
-Manter uma versão moderna do sistema Tagmar para Foundry VTT V14, com compêndios sincronizáveis a partir do conteúdo oficial de `tagmar.com.br`, preservando a lógica e as automações já implementadas no sistema clássico.
+Manter uma versão moderna do sistema Tagmar para Foundry VTT V14, com compêndios sincronizáveis a partir do catálogo do Tagmar Zero, preservando a lógica e as automações já implementadas no sistema clássico.
 
 O projeto deve:
 
@@ -288,19 +288,9 @@ Também foi adicionada proteção para evitar que a renderização de uma ficha 
 
 ## Fonte e sincronização
 
-Fonte principal:
+Fonte principal de consulta: https://tagmarzero.com/zeropedia/
 
-```text
-https://tagmar.com.br/
-```
-
-O sincronizador consulta preferencialmente:
-
-```text
-https://tagmar.com.br/wiki/rest.aspx?word=true&PageName=...
-```
-
-e usa `Default.aspx` como alternativa.
+A comparação lê os registros estruturados em dados/ no checkout atualizado de https://github.com/piratabarba-blip/TAGMAR-ZERO.
 
 Princípios:
 

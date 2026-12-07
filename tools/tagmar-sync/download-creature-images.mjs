@@ -42,7 +42,12 @@ for (const [index, url] of urls.entries()) {
     }
   } catch { /* baixa o arquivo ausente */ }
 
+  if (new URL(normalizedUrl).origin !== "https://tagmarzero.com") {
+    failures.push({ url: normalizedUrl, statusText: "Imagem histórica ausente no pacote local. Vincule o arquivo do Tagmar Zero." });
+    continue;
+  }
   const response = await fetch(normalizedUrl, {
+    redirect: "error",
     headers: { "User-Agent": "Tagmar-Foundry-Compendium-Sync/1.0 (+https://github.com/piratabarba-blip/tagmar3_rpg-master)" }
   });
   if (!response.ok) {

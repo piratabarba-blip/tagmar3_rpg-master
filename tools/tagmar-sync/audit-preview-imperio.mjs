@@ -24,7 +24,7 @@ for (const document of documents) {
     if (!sync?.synchronizedAt) errors.push(`${document.name}: data do guia ausente`);
   } else {
     if (sync?.sourceBook !== "O Império") errors.push(`${document.name}: livro de origem incorreto`);
-    if (!sync?.sourceUrl?.startsWith("https://tagmar.com.br/")) errors.push(`${document.name}: URL oficial ausente`);
+    if (!sync?.sourceUrl?.startsWith("https://tagmarzero.com/zeropedia/")) errors.push(`${document.name}: URL oficial ausente`);
     if (!sync?.sourceHash || !sync?.synchronizedAt) errors.push(`${document.name}: hash ou data de sincronização ausente`);
   }
 }
@@ -47,7 +47,7 @@ for (const page of pages) {
   if (!isGuide && !content.includes("Fonte oficial sincronizada:")) errors.push(`${page.name}: crédito da fonte ausente`);
   if (isGuide && !content.includes("Guia editorial:")) errors.push(`${page.name}: identificação editorial ausente`);
   if (/localhost:30000|href=["']\/|src=["']\//i.test(content)) errors.push(`${page.name}: link local ou relativo incompatível com o Foundry`);
-  if (/http:\/\/(?:www\.)?tagmar\.com\.br/i.test(content)) errors.push(`${page.name}: URL oficial insegura`);
+  if (/http:\/\/(?:www\.)?tagmarzero\.com/i.test(content)) errors.push(`${page.name}: URL oficial insegura`);
   const relative = findRelativeAttributes(content);
   if (relative.length) errors.push(`${page.name}: URL relativa (${relative[0]})`);
 }

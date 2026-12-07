@@ -36,7 +36,7 @@ function applyEditorialOverrides(creatureName, techniques) {
       name: override.to,
       value: override.value,
       pageName: `Técnicas de combate - ${override.to}`,
-      sourceUrl: `https://tagmar.com.br/wiki/Default.aspx?PageName=${encodeURIComponent(`Técnicas de combate - ${override.to}`)}`,
+      sourceUrl: `https://tagmarzero.com/zeropedia/#busca?q=${encodeURIComponent(`Técnicas de combate - ${override.to}`)}`,
       editorialCorrection: { from: override.from, reason: override.reason }
     };
   }
@@ -60,7 +60,7 @@ function parseLinkedEntries(section) {
     let kind = "unknown";
     if (/^Habilidades\s*-/i.test(pageName)) kind = "habilidade";
     if (/^T[eé]cnicas de combate\s*-/i.test(pageName)) kind = "tecnica";
-    entries.push({ kind, name, value, pageName, sourceUrl: new URL(href, "https://tagmar.com.br/").href });
+    entries.push({ kind, name, value, pageName, sourceUrl: "https://tagmarzero.com/zeropedia/#busca?q=" + encodeURIComponent(name) });
   }
   return entries;
 }

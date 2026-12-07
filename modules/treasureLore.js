@@ -101,7 +101,7 @@ export const INFERNAL_PATRONS = Object.freeze([
   }
 ]);
 
-export const INFERNAL_SOURCE_URL = "https://tagmar.com.br/downloads/Tagmar%20-%20Senhores%20das%20Profundezas.pdf";
+export const INFERNAL_SOURCE_URL = "https://tagmarzero.com/zeropedia/#verbete/mundo-profundezas-001";
 
 // Efeitos fornecidos pelo usuário e adaptados para a linguagem de Tagmar.
 // `patrons` liga cada efeito às vertentes infernais mais coerentes. Uma lista
