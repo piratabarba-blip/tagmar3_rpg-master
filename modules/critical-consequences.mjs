@@ -79,7 +79,8 @@ function rememberActor(actor){
 export async function applyConsequence({message,rowKey,actor,tokenName,parts,game=globalThis.game}){
  requireGM(game);const {data,row}=criticalData(message,rowKey);
  if(!actor||!['Personagem','NPC'].includes(actor.type)||actor.pack)throw Error('Escolha um personagem ou PNJ válido do mundo, pelo token na cena.');
- const normalized=normalizeParts(parts),now=calendarNow(game);
+ let normalized=normalizeParts(parts);
+ const now=calendarNow(game);
  if(now===null&&normalized.some(p=>p.seconds!==null))throw Error('Ative o Grande Calendário para acompanhar a duração desta consequência.');
  const id=await consequenceId(message.id,actor.uuid),key=actor.uuid+':'+id;
  if(busy.has(key))return {duplicate:true};busy.add(key);
@@ -93,6 +94,10 @@ export async function applyConsequence({message,rowKey,actor,tokenName,parts,gam
    try{await message.update({[`flags.${S}.${K}.applications.${id}`]:{actorUuid:actor.uuid,effectId:id,rowKey:old.rowKey,targetName:old.targetName,undone:false}});}
    catch(error){console.warn('Tagmar | Efeito já aplicado; não foi possível atualizar o recibo.',error);}
    return {effect:existing,duplicate:true};
+  }
+  if(!data.failure&&game.modules?.get('tagmar-token-fx')?.api?.guardsCriticalConsequences?.(actor)){
+   normalized=normalized.filter(p=>p.status==='dead'||(data.color==='cinza'&&row.label.startsWith('10 a 50 vezes')&&p.label.startsWith('Ferimento fatal')));
+   if(!normalized.length)return {protected:true};
   }
   const record={version:1,messageId:message.id,rowKey,label:row.label,description:row.description,failure:data.failure,
    actorUuid:actor.uuid,targetName:String(tokenName||actor.name),appliedBy:game.user.id,startsAt:now,endedReason:null,
@@ -195,12 +200,12 @@ export function bindCriticalChat(message,html){
      if(!destination.length)throw Error('Selecione no mapa o personagem ou PNJ que receberá a consequência. Não é necessário marcar como alvo.');
      const parts=[...editor.querySelectorAll('[data-critical-part]')].map(el=>Object.fromEntries([...el.querySelectorAll('[data-field]')].map(f=>[f.dataset.field,f.value])));
      normalizeParts(parts);confirm.disabled=true;
-     const applied=[],failed=[];const actors=new Set();
+     const applied=[],protectedNames=[],failed=[];const actors=new Set();
      for(const target of destination){if(actors.has(target.actor.uuid))continue;actors.add(target.actor.uuid);
-      try{const result=await applyConsequence({message,rowKey:row.key,actor:target.actor,tokenName:target.name,parts});applied.push(`${target.name}${result.duplicate?' (já aplicada)':''}`);}
+      try{const result=await applyConsequence({message,rowKey:row.key,actor:target.actor,tokenName:target.name,parts});if(result.protected)protectedNames.push(target.name);else applied.push(`${target.name}${result.duplicate?' (já aplicada)':''}`);}
       catch(error){failed.push(`${target.name}: ${error.message}`);}
      }
-     status.textContent=(applied.length?'Consequência registrada: '+applied.join(', ')+'. ':'')+(failed.length?'Não aplicada: '+failed.join('; ')+'. ':'')+'Nenhum dano foi aplicado.';
+     status.textContent=(protectedNames.length?'Pele de Árvore impediu a debilitação: '+protectedNames.join(', ')+'. ':'')+(applied.length?'Consequência registrada: '+applied.join(', ')+'. ':'')+(failed.length?'Não aplicada: '+failed.join('; ')+'. ':'')+'Nenhum dano foi aplicado.';
      confirm.disabled=failed.length===0;
      ui.notifications[failed.length?'warn':'info'](status.textContent);
     }catch(error){status.textContent=error.message;ui.notifications.warn(error.message);confirm.disabled=false;}

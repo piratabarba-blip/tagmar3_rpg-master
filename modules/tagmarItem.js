@@ -3,6 +3,8 @@ import {availableSpellEffects, spellCastCost, spendKarmaForChat} from "./spellEf
 import {penaltyTotal,skillTest} from './timedPenalties.mjs';
 import {attackDialog} from "./vehicles/actions.mjs";
 const dreamApi=()=>{const fx=game.modules.get('tagmar-token-fx');return fx?.active?fx.api:null;};
+const askPrimor=item=>dreamApi()?.choosePrimor?.(item);
+const firstColor=async(item,id,color)=>id?(await dreamApi()?.resolvePrimor?.(item,id,color))??color:color;
 const dreamTraining=item=>dreamApi()?.providentialTraining?.(item)??{bonus:0,trained:false};
 const dreamNotes=item=>dreamApi()?.providentialNotes?.(item)??'';
 const dreamColor=(item,color)=>dreamApi()?.providentialColor?.(item,color)??color;
@@ -46,7 +48,7 @@ export class tagmarItem extends Item {
     }
 
     async habToChat(resultado, r, h_total, colunarolada, entries=[]) {
-        const raw=resultado; resultado=skillColor(raw,entries);
+        const raw=resultado; resultado=await firstColor(this,entries.primeId,skillColor(raw,entries));
         let dadosColoridos = await import("/systems/"+game.system.id+"/modules/dadosColoridos.js");
         let conteudo = "<h3 class='mediaeval rola'>Informações adicionais: </h3>" + "<div class='mediaeval rola rola_desc'>" + this.system.tarefAperf + dreamNotes(this) + "</div>";
         let PrintResult = (await this.evalHab(resultado)) + rollNote(entries,raw,resultado);
@@ -74,7 +76,7 @@ export class tagmarItem extends Item {
             await dados[x].evaluate();
             let coluna_tab = tabela_resol.filter(b => b[0] === 20);
             let resultado = coluna_tab[0][dados[x].total];
-            const raw=resultado; resultado=skillColor(raw,entries);
+            const raw=resultado; resultado=await firstColor(this,x===0&&entries.primeId,skillColor(raw,entries));
             let PrintResult = (await this.evalHab(resultado))+rollNote(entries,raw,resultado);
             let color = "";
             switch (resultado) {
@@ -191,6 +193,7 @@ export class tagmarItem extends Item {
         const situational = entries.filter(e=>e.rollColumn).reduce((sum,e)=>sum+e.value,0);
         const training=Math.max(0,...entries.map(e=>e.training || 0));
         const fixed=entries.find(e=>Number.isFinite(e.fixedColumn));
+        entries.primeId=await askPrimor(this);
         const h_total = fixed ? fixed.fixedColumn : skillTest(this, undefined, this, situational, training).column;
         if (h_total <= 20) {
             let r = new Roll('1d20');
@@ -274,7 +277,7 @@ export class tagmarItem extends Item {
         });
     }
 
-    async tecnicaToChat2(vezes, total, tabela_resol, sobra) {
+    async tecnicaToChat2(vezes, total, tabela_resol, sobra,primeId) {
         let dados = [];
         let dadosColoridos = await import("/systems/"+game.system.id+"/modules/dadosColoridos.js");
         let mecanica = "";
@@ -312,7 +315,7 @@ export class tagmarItem extends Item {
             dados[x] = new Roll('1d20');
             await dados[x].evaluate();
             let coluna_tab = tabela_resol.filter(b => b[0] === 20);
-            let resultado = coluna_tab[0][dados[x].total];
+            let resultado = await firstColor(this,x===0&&primeId,coluna_tab[0][dados[x].total]);
             if (resultado == "roxo") resultado = "azul";
             let PrintResult = await this.evalHab(resultado);
             let color = "";
@@ -434,20 +437,21 @@ export class tagmarItem extends Item {
         if (mecanica == 2) { // Rolar dados
             let fa = semNivelAmbiental && !training.trained ? -7 : dreamForce(this);
             if (fa < -7) fa = -7;
+            const primeId=await askPrimor(this);
             if (fa <= 20) {
                 let r = new Roll('1d20');
                 await r.evaluate();
                 let coluna_tab = tabela_resol.filter(b => b[0] === fa);
                 let resultado = coluna_tab[0][r.total];
-                await this.tecnicaToChat(resultado, r, coluna_tab[0][0]);
+                await this.tecnicaToChat(await firstColor(this,primeId,resultado), r, coluna_tab[0][0]);
             } else {
                 let valor_total = fa % 20;
                 if (valor_total == 0) {
                     let vezes = fa / 20;
-                    await  this.tecnicaToChat2(vezes, fa, tabela_resol, 0);
+                    await  this.tecnicaToChat2(vezes, fa, tabela_resol, 0,primeId);
                 } else if (valor_total > 0) {
                     let vezes = parseInt(fa / 20);
-                    await this.tecnicaToChat2(vezes, fa, tabela_resol, valor_total);
+                    await this.tecnicaToChat2(vezes, fa, tabela_resol, valor_total,primeId);
                 }
             }
         } else {
@@ -970,6 +974,7 @@ export class tagmarItem extends Item {
         if (this.system.tipo == "" || this.system.tipo == "MAG") valor_tabela = total_l + (this.actor.system.inf_ataque.bonus - penaltyTotal(this.actor, 'combat')); // Magia de Ataque
         if (Number.isFinite(training.column)) valor_tabela = training.column;
         valor_tabela += totalOf(entries,false);
+        const primeId=shot===2?undefined:await askPrimor(this);
         if (valor_tabela < -7) valor_tabela = -7; // Abaixo da Tabela
         let r = new Roll("1d20");
         await r.evaluate();
@@ -978,7 +983,7 @@ export class tagmarItem extends Item {
         if (valor_tabela <= 20) {
             let coluna_tab = tabela_resol.filter(b => b[0] === valor_tabela);
             const raw=dreamColor(this,coluna_tab[0][Dresult]);
-            resultado=shiftColor(raw,totalOf(entries,true),true);
+            resultado=await firstColor(this,primeId,shiftColor(raw,totalOf(entries,true),true));
             municao_text+=rollNote(entries,raw,resultado,shot);
             await this.combateToChat(coluna_tab[0][0], resultado, puni_25, puni_50, puni_75, puni_100, r, municao_text, valor_tabela);
         } else {
@@ -987,7 +992,7 @@ export class tagmarItem extends Item {
             const ajusteDano = parseInt((valor_tabela-coluna_t)/20) * 50;
             let coluna_tab = tabela_resol.filter(b => b[0] === coluna_t);
             const raw=dreamColor(this,coluna_tab[0][Dresult]);
-            resultado=shiftColor(raw,totalOf(entries,true),true);
+            resultado=await firstColor(this,primeId,shiftColor(raw,totalOf(entries,true),true));
             municao_text+=rollNote(entries,raw,resultado,shot);
             await this.combateToChatPlus(coluna_tab[0][0], resultado, puni_25, puni_50, puni_75, puni_100, r, municao_text, valor_tabela, ajusteDano);
         }

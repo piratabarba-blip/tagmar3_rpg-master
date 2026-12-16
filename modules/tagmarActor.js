@@ -31,6 +31,12 @@ export class tagmarActor extends Actor {
             if(result.absorbed && !result.damage)return;
             dano={...dano,valor:result.damage};
         }
+        const cover = game.modules.get('tagmar-token-fx')?.api?.redirectCoverage;
+        if (cover && !dano.isCura && dano.valor > 0 && !dano.instantDeath) {
+            const remainder = await cover(this,dano.valor,dano.isCritico,token?.document ?? token);
+            if (!remainder) return;
+            dano = {...dano,valor:remainder};
+        }
         let eh = this.system.eh.value;
         let eh_max = this.system.eh.max;
         let ef = this.system.ef.value;
@@ -127,6 +133,9 @@ export class tagmarActor extends Actor {
             await this._atualizarCura(update, token, dano.curaTipo === 'EF' ? 'EF' : 'EH');
             return;
         }
+        const consumeBody = !dano.isCura && olds[ef_str] > 0
+            ? game.modules.get('tagmar-token-fx')?.api?.protectBodyDamage?.(this,dano,update,olds,ef_str,eh_str)
+            : null;
         const target = token?.document ?? token;
         const changes = Object.entries(olds)
             .filter(([, amount]) => Number.isFinite(amount) && amount !== 0)
@@ -138,6 +147,7 @@ export class tagmarActor extends Actor {
             ? {target: target.uuid, text: changes.join('\n'), healing: Boolean(dano.isCura)}
             : undefined;
         await this.update(update, {tagmarDamageFeedback: feedback});
+        if (consumeBody) await consumeBody();
         if (!dano.isCura && (olds[eh_str] > 0 || olds[ef_str] > 0)) {
             const fx = game.modules.get("tagmar-token-fx");
             if (fx?.active) await fx.api?.wakeFromDamage?.(this);
@@ -256,11 +266,16 @@ export class tagmarActor extends Actor {
         }
     }
 
-    async _rollResistencia(forcAtaqueI, tipo, {whisper} = {}) {
+    async _rollResistencia(forcAtaqueI, tipo, {whisper,venomRank} = {}) {
         const table_resFisMag = game.tagmar.table_resFisMag;
         let valorDefI;
         if (tipo == "Magía") valorDefI = this.system.rm;
         else valorDefI = this.system.rf;
+        if (tipo === 'Física' && Number.isInteger(venomRank)) {
+            const fx=game.modules.get('tagmar-token-fx');
+            const bonus=fx?.active?fx.api?.venomRF?.(this,venomRank):0;
+            if(Number.isFinite(bonus)&&bonus>0)valorDefI=Number(valorDefI)+bonus;
+        }
         let forcAtaque = forcAtaqueI;
         let valorDef = valorDefI;
         let def_ataq = valorDef - forcAtaque;

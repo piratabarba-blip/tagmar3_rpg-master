@@ -471,8 +471,8 @@ export default class tagmarAltSheet extends foundry.appv1.sheets.ActorSheet {
                 "descansar": {
                     icon: '<i class="fas fa-check"></i>',
                     label: 'Descansar',
-                    callback: (html) => {
-                        let descanso = $('.tipoDescanso').val();
+                    callback: async (html) => {
+                        let descanso = html.find('.tipoDescanso').val();
                         let changes = {};
                         let dif_ef = 0;
                         let dif_eh = 0;
@@ -518,8 +518,12 @@ export default class tagmarAltSheet extends foundry.appv1.sheets.ActorSheet {
                             }
                         }
                         const fx = game.modules.get("tagmar-token-fx");
-                        const nightmares = descanso === "full" && fx?.active && fx.api?.blocksSleepRecovery?.(this.document);
-                        if (!nightmares && fx?.active && fx.api?.blocksProvidentialKarma?.(this.document)) {
+                        const nightmares = descanso === "full" && fx?.active && fx.api?.blocksSleepRecovery?.(this.document, "eh");
+                        const noKarma = descanso === "full" && fx?.active && fx.api?.blocksSleepRecovery?.(this.document, "karma");
+                        if (noKarma) {
+                            delete changes["system.karma.value"];
+                            dif_karma = 0;
+                        } else if (fx?.active && fx.api?.blocksProvidentialKarma?.(this.document)) {
                             delete changes["system.karma.value"];
                             dif_karma = 0;
                             ui.notifications.info("Sonho Providencial impediu a recuperação de Karma durante o sono.");
@@ -527,11 +531,19 @@ export default class tagmarAltSheet extends foundry.appv1.sheets.ActorSheet {
                         if (nightmares) {
                             delete changes["system.eh.value"];
                             delete changes["system.eh.deficitFis"];
-                            delete changes["system.karma.value"];
-                            dif_eh = dif_karma = 0;
-                            ui.notifications.info("Pesadelo impediu a recuperação de EH e Karma durante o sono.");
+                            dif_eh = 0;
                         }
-                        this.document.update(changes);
+                        if (nightmares || noKarma) {
+                            const resources = [nightmares && "EH", noKarma && "Karma"].filter(Boolean);
+                            ui.notifications.info("Pesadelo impediu a recuperação de " + resources.join(" e ") + " durante o sono.");
+                        }
+                        const horror = descanso === "full" && fx?.active && fx.api?.horrorRest?.(this.document);
+                        if (horror && !nightmares && dif_eh > 0) {
+                            dif_eh = Math.floor(dif_eh * horror.percent / 100);
+                            changes['system.eh.value'] = this.document.system.eh.value + dif_eh;
+                        }
+                        await this.document.update(changes);
+                        if (horror) await this.document.deleteEmbeddedDocuments("ActiveEffect", horror.ids.filter(id => this.document.effects.has(id)));
                         let desc_text = "Completo";
                         if (descanso == "meio") desc_text = "Curto";
                         ChatMessage.create({

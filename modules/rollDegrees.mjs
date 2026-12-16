@@ -38,15 +38,27 @@ export function adjustmentsFor(item, shot = 0) {
   if (skill) for (const effect of item.actor.effects) {
     const t = effect.flags['tagmar-token-fx']?.spellTimer, rule = t?.skillDifficulty;
     if (!rule || effect.disabled || effect.isSuppressed || t.expired || t.endedByRM) continue;
-    let fixedColumn;
-    if (rule.vigil) {
+    let fixedColumn, prompt=rule.optional;
+    if (rule.night) {
+      const f=rule.night;
+      const senses=['usar os sentidos','usar sentidos'].includes(fold(item.name)), sensitivity=fold(item.name)==='sensitividade';
+      if(senses||sensitivity){
+        if(sensitivity&&!f.sensitivity)continue;
+        if(!(item.system.nivel>0))fixedColumn=f.noTraining;
+        else if(senses?f.senseZero:f.sensitivityZero)fixedColumn=senses?f.senseColumn:f.sensitivityColumn;
+        else continue;
+      }else if(f.minorSkills){
+        fixedColumn=f.minorColumn;
+        prompt='Usar Vigília durante o sono? Dificuldade até '+f.minorTask+'.';
+      }else continue;
+    }else if (rule.vigil) {
       const senses=['usar os sentidos','usar sentidos'].includes(fold(item.name)), sensitivity=fold(item.name)==='sensitividade';
       if (senses && rule.vigil===1 || sensitivity && rule.vigil===3) fixedColumn=item.system.nivel>0?0:-7;
       else if (rule.vigil===9 && !senses && !sensitivity) fixedColumn=0;
       else continue;
     }
     if (rule.groups && !rule.groups.includes(fold(item.system.tipo))) continue;
-    if (rule.animalLevel && !item.system.nivel && item.system.nao_rolar_sem_nivel) continue;
+    if ((rule.animalLevel || rule.animalRestricted) && !Number(item.system.nivel) && item.system.nao_rolar_sem_nivel) continue;
     if (rule.attribute && item.system.ajuste?.atributo !== rule.attribute) continue;
     if (rule.trained && !(item.system.nivel > 0)) continue;
     if (!rule.all && !(rule.names ?? [rule.name]).some(name=>fold(name) === fold(item.name))) continue;
@@ -54,7 +66,7 @@ export function adjustmentsFor(item, shot = 0) {
     if (rule.limited && t.remainingUses === 0) continue;
     const now = t.clock === 'world' ? game.time.worldTime : game.modules.get('tagmar-calendario')?.api?.getAbsoluteSeconds?.();
     if (Number.isFinite(t.endsAt) && Number.isFinite(now) && now >= t.endsAt) continue;
-    entries.push({name:effect.name,degree:!rule.column,rollColumn:!!rule.column,impossibleFrom:rule.singleImpossible && t.impossibleUsed ? 8 : rule.impossibleFrom,singleImpossible:rule.singleImpossible,animalLevel:rule.animalLevel,otherwise:rule.otherwise,fixedColumn,value:rule.values?.[fold(item.name)] ?? rule.value ?? 0,note:rule.note,optional:rule.vigil===9 ? "Você está dormindo e a tarefa é Rotineira ou mais fácil?" : rule.optional,exclusive:rule.exclusive,limited:rule.limited ? effect : null});
+    entries.push({name:effect.name,degree:!rule.column,rollColumn:!!rule.column,minimumColor:rule.minimumColor,impossibleFrom:rule.singleImpossible && t.impossibleUsed ? 8 : rule.impossibleFrom,singleImpossible:rule.singleImpossible,animalLevel:rule.animalLevel,animalDegrees:rule.animalDegrees,minimums:rule.minimums,otherwise:rule.otherwise,fixedColumn,value:rule.groupValues?.[fold(item.system.tipo)] ?? rule.values?.[fold(item.name)] ?? rule.value ?? 0,note:rule.note,optional:!rule.night&&rule.vigil===9 ? "Você está dormindo e a tarefa é Rotineira ou mais fácil?" : prompt,exclusive:rule.exclusive,limited:rule.limited ? effect : null});
   }
   const targets = skill ? Array.from(game.user?.targets ?? []) : [];
   if (targets.length === 1) {
@@ -65,6 +77,10 @@ export function adjustmentsFor(item, shot = 0) {
       if (!rule || (!rule.observers && rule.sourceActor !== item.actor.uuid) || effect.disabled || effect.isSuppressed || timer.expired || timer.endedByRM) continue;
       const now = timer.clock === 'world' ? game.time.worldTime : game.modules.get('tagmar-calendario')?.api?.getAbsoluteSeconds?.();
       if (Number.isFinite(timer.endsAt) && Number.isFinite(now) && now >= timer.endsAt) continue;
+      if (rule.confidenceSkill) {
+        if (fold(item.name) === fold(rule.confidenceSkill)) entries.push({name:effect.name,degree:true,value:rule.value});
+        continue;
+      }
       if (rule.observers) {
         if (target.uuid !== item.actor.uuid && ['usar os sentidos','usar sentidos','percepção'].map(fold).includes(fold(item.name))) entries.push({name:effect.name,degree:true,value:rule.value,optional:'Você está tentando perceber esse alvo em furtividade?'});
         continue;
@@ -84,7 +100,10 @@ export async function skillRollEntries(item) {
       if (entry.otherwise) accepted.push({...entry,value:entry.otherwise});
       continue;
     }
-    if (entry.animalLevel) {
+    if (entry.minimums) {
+      accepted.push({...entry,training:entry.minimums[fold(item.system.tipo)]??0});
+      if (entry.animalDegrees) accepted.push({name:entry.name,degree:true,value:entry.animalDegrees});
+    } else if (entry.animalLevel) {
       const group=fold(item.system.tipo);
       const training=entry.animalLevel>=7 ? 5 : entry.animalLevel>=5 && group!=='geral' ? 3 : entry.animalLevel>=3 && group==='manobra' ? 1 : 0;
       accepted.push({...entry,training});
@@ -103,6 +122,12 @@ export function shiftColor(color, delta, attack=false) {
   return colors[Math.max(attack ? 1 : 0,Math.min(attack && index < 7 ? 6 : 7,index + delta))];
 }
 export function skillColor(raw, entries) {
+  const adjusted=adjustedSkillColor(raw,entries);
+  const minimum=Math.max(0,...entries.map(entry=>Number.isInteger(entry.minimumColor)?entry.minimumColor:0));
+  const index=colors.indexOf(adjusted);
+  return index>=0&&minimum>index&&minimum<colors.length?colors[minimum]:adjusted;
+}
+function adjustedSkillColor(raw, entries) {
   const normal = entries.filter(e=>e.impossibleFrom == null);
   const restricted = entries.filter(e=>e.impossibleFrom != null);
   const base = shiftColor(raw,totalOf(normal,true));
