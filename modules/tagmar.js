@@ -1,3 +1,4 @@
+import {registerGroupTreasure} from "./tesouro-grupo/main.mjs";
 import './focus-recovery.mjs';
 import {criticalCard,registerCriticalConsequences} from './critical-consequences.mjs';
 import {registerTroopSheet} from "./mass-combat/sheet.mjs";
@@ -102,6 +103,7 @@ Hooks.once("init", function(){
   CONFIG.time.roundTime = 15;
   // Register System Settings
   SystemSettings();
+  registerGroupTreasure();
   // Foundry V13 centraliza o registro de fichas em DocumentSheetConfig.
   // As fichas V1 continuam temporariamente em uso nesta etapa de migração.
   const DocumentSheetConfig = foundry.applications.apps.DocumentSheetConfig;
