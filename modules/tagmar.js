@@ -1,5 +1,6 @@
 import {registerGroupTreasure} from "./tesouro-grupo/main.mjs";
 import './focus-recovery.mjs';
+import './webm-preview.mjs';
 import {criticalCard,registerCriticalConsequences} from './critical-consequences.mjs';
 import {registerTroopSheet} from "./mass-combat/sheet.mjs";
 import {registerVehicleSheets} from "./vehicles/sheets.mjs";
