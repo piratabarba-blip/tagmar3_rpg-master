@@ -17,6 +17,7 @@ import "./map-tools.mjs";
 import "./hotbar-position.mjs";
 import "./sidebar-shortcuts.mjs";
 import "./compat/barbrawl-visibility.mjs";
+import "./compat/hidden-token-opacity.mjs";
 
 registerCriticalConsequences();
 
