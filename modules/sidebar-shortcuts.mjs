@@ -1,3 +1,5 @@
+import {registerFloatingShortcut} from "./floating-shortcut.mjs";
+
 // A coluna do Tagmar usa os controles do Foundry e as ações dos próprios módulos.
 const GROUP = "tagmar";
 const SETTING = "mapSidebarShortcuts";
@@ -70,11 +72,15 @@ function styleGroup() {
 }
 
 if (globalThis.Hooks) {
+  const updateShortcut = registerFloatingShortcut();
   Hooks.once("init", () => game.settings.register(game.system.id, SETTING, {
     name: "Mapa — agrupar ferramentas do Tagmar",
     hint: "Reúne os atalhos no botão T da barra lateral. Desmarque para usar os controles originais.",
     scope: "client", config: true, type: Boolean, default: true,
-    onChange: () => ui.controls?.render({force:true, reset:true, control:"tokens"})
+    onChange: () => {
+      ui.controls?.render({force:true, reset:true, control:"tokens"});
+      updateShortcut();
+    }
   }));
   // Registrar após o init permite incluir tesouros e os atalhos dos módulos ativos.
   Hooks.once("setup", () => {

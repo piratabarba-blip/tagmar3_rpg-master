@@ -25,6 +25,11 @@ export class tagmarActor extends Actor {
         if (this.type === "Tropa") return applyTroopDamage(this, dano);
         if (this.type === "Veiculo") return applyVehicleDamage(this, dano, token);
         if (this.type == "Inventario") return;
+        const defend=game.modules.get('tagmar-token-fx')?.api?.rangedTechniques?.defendDamage;
+        if(defend&&dano.attackKind&&!dano.isCura&&dano.valor>0){
+            dano=await defend(this,dano);
+            if(!dano.valor)return;
+        }
         const absorb=game.modules.get('tagmar-token-fx')?.api?.absorbElement;
         if(absorb && !dano.isCura && dano.valor>0){
             const result=await absorb(this,dano.damageElement,Number(dano.valor),[...(dano.damageTraits??[]),...(dano.isCritico?['critical']:[])]);
@@ -55,6 +60,15 @@ export class tagmarActor extends Actor {
             ef = this.system.ef_npc.value;
             ef_max = this.system.ef_npc.max;
         }
+        if(!dano.isCura && dano.hit?.directEF)eh=0;
+        if(!dano.isCura && !dano.isCritico && !dano.hit?.directEF && !dano.instantDeath && dano.valor>0){
+            const spend=game.modules.get('tagmar-token-fx')?.api?.rangedTechniques?.mountDamage;
+            if(spend){
+                const rest=await spend(this,dano.valor);
+                if(!rest || (rest<dano.valor && eh<=0 && !dano.hit?.carry))return;
+                dano={...dano,valor:rest};
+            }
+        }
         if(!dano.isCura&&(dano.isCritico||eh<=0)){
             const overflow=await game.modules.get('tagmar-token-fx')?.api?.absorbBark?.(this,dano.resolvedDamageType??dano.damageElement,dano.valor);
             if(overflow!=null){
@@ -69,6 +83,10 @@ export class tagmarActor extends Actor {
             if (!dano.isCura) {
                 if (eh > 0) {
                     eh -= dano.valor;
+                    if (eh < 0 && dano.hit?.carry) {
+                        update[ef_str] = ef + eh;
+                        olds[ef_str] = -eh;
+                    }
                     if (eh < 0) eh = 0;
                     update[eh_str] = eh;
                     olds[eh_str] = this.system.eh.value - eh;
@@ -111,7 +129,13 @@ export class tagmarActor extends Actor {
                 }
             }
         } else {
-            if (abs > 0 && abs_magica) {
+            if(abs>0&&!abs_magica&&dano.guardShield>0){
+                const shield=Math.min(abs,dano.valor,dano.guardShield);
+                update['system.absorcao.value']=abs-shield;
+                olds['system.absorcao.value']=shield;
+                update[ef_str]=ef-(dano.valor-shield);
+                olds[ef_str]=dano.valor-shield;
+            } else if (abs > 0 && abs_magica) {
                 abs -= dano.valor;
                 if (abs < 0) {
                     ef += abs;
@@ -136,6 +160,15 @@ export class tagmarActor extends Actor {
         const consumeBody = !dano.isCura && olds[ef_str] > 0
             ? game.modules.get('tagmar-token-fx')?.api?.protectBodyDamage?.(this,dano,update,olds,ef_str,eh_str)
             : null;
+        const floor=dano.hit?.floor;
+        const beforeEF=Number(this.type==="NPC"?this.system.ef_npc.value:this.system.ef.value);
+        const attempt=!dano.isCura && dano.subdue && Number.isInteger(floor) && beforeEF>0 && update[ef_str]<=0;
+        const subdued=attempt && update[ef_str]>=floor;
+        if (attempt && !subdued) ui.notifications.warn("Combate Não Letal · O golpe ultrapassou o limite de "+floor+" EF. Dano normal aplicado.");
+        if (subdued) {
+            update[ef_str]=0;
+            olds[ef_str]=beforeEF;
+        }
         const target = token?.document ?? token;
         const changes = Object.entries(olds)
             .filter(([, amount]) => Number.isFinite(amount) && amount !== 0)
@@ -146,11 +179,12 @@ export class tagmarActor extends Actor {
         const feedback = target?.uuid && changes.length
             ? {target: target.uuid, text: changes.join('\n'), healing: Boolean(dano.isCura)}
             : undefined;
-        await this.update(update, {tagmarDamageFeedback: feedback});
+        await this.update(update, {tagmarDamageFeedback: feedback,tagmarHitPercent:dano.stancePercent??dano.hit?.stancePercent});
         if (consumeBody) await consumeBody();
         if (!dano.isCura && (olds[eh_str] > 0 || olds[ef_str] > 0)) {
             const fx = game.modules.get("tagmar-token-fx");
             if (fx?.active) await fx.api?.wakeFromDamage?.(this);
+            if (fx?.active && dano.hit) await fx.api?.rangedTechniques?.afterDamage?.(this,dano.hit,subdued);
         }
     }
 
@@ -516,6 +550,8 @@ export class tagmarActor extends Actor {
             const fx = game.modules.get("tagmar-token-fx");
             if (fx?.active) valor_teste += fx.api?.perceptionCheckModifier?.(this) ?? 0;
         }
+        valor_teste+=game.modules.get("tagmar-token-fx")?.api?.rangedTechniques?.strikePenalty?.(this)??0;
+        valor_teste+=game.modules.get("tagmar-token-fx")?.api?.rangedTechniques?.fatigueValue?.(this)??0;
         if (valor_teste < -7) valor_teste = -7;
         if (valor_teste <= 20) {
             let r = await new Roll("1d20").evaluate();

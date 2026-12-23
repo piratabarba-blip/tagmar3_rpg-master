@@ -101,6 +101,8 @@ export function skillTest(skill, adjustments = skillAdjustments(skill.actor), or
   const penalty = Number(skill.system.penalidade) || 0;
   const named = adjustments.names.get(foldSkill(skill.name)) ?? [];
   const entries = [...adjustments.general, ...specificEntries(skill, adjustments)];
+  const arrows=fxApi()?.rangedTechniques?.movementPenalty?.(skill);
+  if(arrows)entries.push({source:'Disparo Certeiro',value:-arrows});
   let base;
   if (learned > 0) {
     base = Number(skill.system.total) + Math.max(0, temporaryTraining - learned);

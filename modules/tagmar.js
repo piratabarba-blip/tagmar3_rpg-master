@@ -993,7 +993,12 @@ async function aplicarDanoPeloChat(event) {
   const button = event.target.closest?.('.aplicarDano');
   if (!button) return;
   event.preventDefault();
-  const tokens = [...(canvas?.tokens?.controlled ?? [])];
+  let tokens = [...(canvas?.tokens?.controlled ?? [])];
+  if(button.dataset.escortTo&&button.dataset.escortFrom&&button.dataset.escortScene===canvas.scene?.id&&tokens.some(t=>t.id===button.dataset.escortFrom)){
+    const actual=canvas.tokens.get(button.dataset.escortTo);
+    if(!actual)return ui.notifications.warn('Escolta · o protetor não está mais na cena.');
+    tokens=[...new Set(tokens.map(t=>t.id===button.dataset.escortFrom?actual:t))];
+  }
   if (tokens.length === 0) return ui.notifications.warn('Nenhum token selecionado.');
   const dano = Number(button.dataset.dano);
   if (!Number.isFinite(dano) || dano < 0) return ui.notifications.warn('O valor de dano ou cura desta mensagem é inválido.');
@@ -1012,7 +1017,23 @@ async function aplicarDanoPeloChat(event) {
         ui.notifications.warn(`Token "${nome}" ignorado: você não tem permissão para alterar essa ficha.`);
         continue;
       }
-      await actor._aplicarDano({valor: dano, isCura: cura, curaTipo, isCritico: critico, damageElement:button.dataset.damageType,damageTraits:(button.dataset.damageTraits??'').split(',').filter(Boolean)}, token);
+      const messageId=button.closest('[data-message-id]')?.dataset.messageId;
+      const data=!cura&&game.messages.get(messageId)?.flags?.['tagmar-token-fx'];
+      const pin=data?.hit?.pin,readEF=()=>actor.system[actor.type==='NPC'?'ef_npc':'ef']?.value,oldEF=pin&&readEF();
+      const fx=game.modules.get('tagmar-token-fx')?.api?.rangedTechniques;
+      const apply=async(amount=dano)=>{
+        if(critico&&!cura&&fx?.absorbWeakness){
+          amount=await fx.absorbWeakness(actor,game.messages.get(messageId),amount);
+          if(!amount)return;
+        }
+        return actor._aplicarDano({valor: amount, isCura: cura, curaTipo, isCritico: critico, attackKind:button.dataset.weaponKind, hit:data?.hit, subdue:button.dataset.subdue==='true', damageElement:button.dataset.damageType,damageTraits:(button.dataset.damageTraits??'').split(',').filter(Boolean)}, token);
+      };
+      const run=()=>data?.preciseShot&&fx?.applyArrow?fx.applyArrow(actor,data.preciseShot,messageId,apply):apply();
+      if(data?.strike&&!fx?.resolveStrike)ui.notifications.warn("Ative ou atualize o FX para resolver a técnica.");
+      else if(data?.strike)await fx.resolveStrike(actor,data.strike,dano,critico,amount=>amount===undefined?run():apply(amount));
+      else if(data?.chargeImpact&&fx?.withImpact)await fx.withImpact(actor,data.chargeImpact,run);
+      else await run();
+      if(pin&&readEF()<oldEF)await fx?.pinAfterEF?.(actor,pin,messageId);
     } catch (error) {
       console.error('Tagmar | Falha ao aplicar dano pelo chat', token.id, error);
       ui.notifications.error(`Não foi possível aplicar o dano/cura em "${nome}". Consulte o Console. Os outros tokens selecionados continuam sendo processados.`);

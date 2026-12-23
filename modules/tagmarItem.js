@@ -11,7 +11,8 @@ const dreamColor=(item,color)=>dreamApi()?.providentialColor?.(item,color)??colo
 const dreamForce=item=>{
     const training=dreamTraining(item);
     const base=training.trained&&Number(item.system.nivel)<=0?1+(Number(item.actor.system.atributos?.[item.system.ajuste?.atributo])||0):Number(item.system.fa);
-    return base+training.bonus;
+    const arrows=item.type==='Tecnica_Combate'?dreamApi()?.rangedTechniques?.movementPenalty?.(item):0;
+    return base+training.bonus-(arrows??0)+(dreamApi()?.rangedTechniques?.strikePenalty?.(item.actor)??0)+(item.type==="Tecnica_Combate"?(dreamApi()?.rangedTechniques?.fatigueValue?.(item.actor)??0):0);
 };
 import {migrateSpellEdition} from './edicoes-de-magias.mjs';
 export class tagmarItem extends Item {
@@ -185,9 +186,12 @@ export class tagmarItem extends Item {
         });
     }
 
-    async rollHabilidade() {
+    async rollHabilidade(technique=null) {
+        if(!technique&&await dreamApi()?.rangedTechniques?.rideSkill?.(this))return true;
         const tabela_resol = game.tagmar.tabela_resol;
         const entries=await skillRollEntries(this);
+        entries.push(...(dreamApi()?.rangedTechniques?.strikeEntries?.(this)??[]));
+        if (technique) entries.push({...technique,degree:false,rollColumn:true});
         const blocked=entries.find(entry=>entry.blocked);
         if (blocked) return ui.notifications.warn(blocked.name+' impede Liderança contra este alvo.');
         const situational = entries.filter(e=>e.rollColumn).reduce((sum,e)=>sum+e.value,0);
@@ -213,6 +217,7 @@ export class tagmarItem extends Item {
             }
         }
         await finishRoll(entries);
+        return true;
     }
 
     async magiaToChat(effectLevel, cost) {
@@ -433,6 +438,8 @@ export class tagmarItem extends Item {
             return;
         }
         const tabela_resol = game.tagmar.tabela_resol;
+        const shots=dreamApi()?.rangedTechniques;
+        if (shots?.isPreparation?.(this) ?? shots?.isAim(this)) return shots.prepare(this,dreamForce(this));
         let mecanica = this.system.mecanica;
         if (mecanica == 2) { // Rolar dados
             let fa = semNivelAmbiental && !training.trained ? -7 : dreamForce(this);
@@ -498,7 +505,7 @@ export class tagmarItem extends Item {
         ChatMessage.create(chatData);
     }
 
-    _chatActionButtons(valor, critico, falha = false, resolvedDamageType) {
+    _chatActionButtons(valor, critico, falha = false, resolvedDamageType, rule) {
         const healTarget = this.flags?.tagmarSync?.healTarget;
         if (healTarget) {
             if (falha) return {button: "", buttonC: ""};
@@ -525,15 +532,24 @@ export class tagmarItem extends Item {
 
         let button = "";
         let buttonC = "";
-        if (!critico && valor != 0) button = `<button class="aplicarDano mediaeval" data-critico="false" data-cura="false" data-damage-traits="${(game.modules.get('tagmar-token-fx')?.api?.weaponTraits?.(this)??[]).join(',')}" data-damage-type="${foundry.utils.escapeHTML(resolvedDamageType??game.modules.get('tagmar-token-fx')?.api?.weaponDamageType?.(this)??'')}" data-dano="${valor}">Aplicar Dano</button>`;
+        if (!critico && valor != 0) button = `<button class="aplicarDano mediaeval" data-critico="false" data-cura="false" data-weapon-kind="${dreamApi()?.rangedTechniques?.weaponKind?.(this)??''}" data-damage-traits="${(game.modules.get('tagmar-token-fx')?.api?.weaponTraits?.(this)??[]).join(',')}" data-damage-type="${foundry.utils.escapeHTML(resolvedDamageType??game.modules.get('tagmar-token-fx')?.api?.weaponDamageType?.(this)??'')}" data-dano="${valor}">Aplicar Dano</button>`;
         if (!critico && valor != 0) buttonC = `<button class="aplicarDano mediaeval" data-critico="false" data-cura="true" data-cura-tipo="EH" data-dano="${valor}">Aplicar Cura EH</button>`;
         if (critico) {
             button = `<p>
-                <button class="aplicarDano mediaeval" data-critico="true" data-cura="false" data-damage-traits="${(game.modules.get('tagmar-token-fx')?.api?.weaponTraits?.(this)??[]).join(',')}" data-damage-type="${foundry.utils.escapeHTML(resolvedDamageType??game.modules.get('tagmar-token-fx')?.api?.weaponDamageType?.(this)??'')}" data-dano="${this.system.dano.d25}">Aplicar 25% Dano</button>
-                <br><button class="aplicarDano mediaeval" data-critico="true" data-cura="false" data-damage-traits="${(game.modules.get('tagmar-token-fx')?.api?.weaponTraits?.(this)??[]).join(',')}" data-damage-type="${foundry.utils.escapeHTML(resolvedDamageType??game.modules.get('tagmar-token-fx')?.api?.weaponDamageType?.(this)??'')}" data-dano="${this.system.dano.d50}">Aplicar 50% Dano</button>
-                <br><button class="aplicarDano mediaeval" data-critico="true" data-cura="false" data-damage-traits="${(game.modules.get('tagmar-token-fx')?.api?.weaponTraits?.(this)??[]).join(',')}" data-damage-type="${foundry.utils.escapeHTML(resolvedDamageType??game.modules.get('tagmar-token-fx')?.api?.weaponDamageType?.(this)??'')}" data-dano="${this.system.dano.d75}">Aplicar 75% Dano</button>
-                <br><button class="aplicarDano mediaeval" data-critico="true" data-cura="false" data-damage-traits="${(game.modules.get('tagmar-token-fx')?.api?.weaponTraits?.(this)??[]).join(',')}" data-damage-type="${foundry.utils.escapeHTML(resolvedDamageType??game.modules.get('tagmar-token-fx')?.api?.weaponDamageType?.(this)??'')}" data-dano="${this.system.dano.d100}">Aplicar 100% Dano</button>
+                <button class="aplicarDano mediaeval" data-critico="true" data-cura="false" data-weapon-kind="${dreamApi()?.rangedTechniques?.weaponKind?.(this)??''}" data-damage-traits="${(game.modules.get('tagmar-token-fx')?.api?.weaponTraits?.(this)??[]).join(',')}" data-damage-type="${foundry.utils.escapeHTML(resolvedDamageType??game.modules.get('tagmar-token-fx')?.api?.weaponDamageType?.(this)??'')}" data-dano="${this.system.dano.d25}">Aplicar 25% Dano</button>
+                <br><button class="aplicarDano mediaeval" data-critico="true" data-cura="false" data-weapon-kind="${dreamApi()?.rangedTechniques?.weaponKind?.(this)??''}" data-damage-traits="${(game.modules.get('tagmar-token-fx')?.api?.weaponTraits?.(this)??[]).join(',')}" data-damage-type="${foundry.utils.escapeHTML(resolvedDamageType??game.modules.get('tagmar-token-fx')?.api?.weaponDamageType?.(this)??'')}" data-dano="${this.system.dano.d50}">Aplicar 50% Dano</button>
+                <br><button class="aplicarDano mediaeval" data-critico="true" data-cura="false" data-weapon-kind="${dreamApi()?.rangedTechniques?.weaponKind?.(this)??''}" data-damage-traits="${(game.modules.get('tagmar-token-fx')?.api?.weaponTraits?.(this)??[]).join(',')}" data-damage-type="${foundry.utils.escapeHTML(resolvedDamageType??game.modules.get('tagmar-token-fx')?.api?.weaponDamageType?.(this)??'')}" data-dano="${this.system.dano.d75}">Aplicar 75% Dano</button>
+                <br><button class="aplicarDano mediaeval" data-critico="true" data-cura="false" data-weapon-kind="${dreamApi()?.rangedTechniques?.weaponKind?.(this)??''}" data-damage-traits="${(game.modules.get('tagmar-token-fx')?.api?.weaponTraits?.(this)??[]).join(',')}" data-damage-type="${foundry.utils.escapeHTML(resolvedDamageType??game.modules.get('tagmar-token-fx')?.api?.weaponDamageType?.(this)??'')}" data-dano="${this.system.dano.d100}">Aplicar 100% Dano</button>
             </p>`;
+        }
+        if (rule?.strike && !falha) {
+            const action = ["dirty","disable","disarm"].includes(rule.strike.kind) ? "Resolver técnica" : "Aplicar dano e técnica";
+            return {button:button.replaceAll("Aplicar Dano",action).replaceAll(/Aplicar (\d+%) Dano/g,action+" ($1)"),buttonC:""};
+        }
+        const limit = rule?.floor ?? (sheetWeapon(this) ? dreamApi()?.rangedTechniques?.nonLethal?.(this.actor) : null);
+        if (!falha && limit!=null && (critico || valor>0)) {
+            const spare = button.replaceAll('data-cura="false"','data-cura="false" data-subdue="true"').replace(">Aplicar Dano<",">Aplicar sem matar (até "+limit+" EF)<");
+            button = critico ? button+"<details><summary>Aplicar sem matar (até "+limit+" EF)</summary>"+spare+"</details>" : rule?.floor!=null ? spare : button+spare;
         }
         return {button, buttonC};
     }
@@ -559,7 +575,7 @@ export class tagmarItem extends Item {
         });
     }
 
-    async combateToChat(coluna_rolada, resultado, puni_25, puni_50, puni_75, puni_100, r, municao_text, valor_tabela) {
+    async combateToChat(coluna_rolada, resultado, puni_25, puni_50, puni_75, puni_100, r, municao_text, valor_tabela, damageSteps=0, impact=null, combo=null, attackTarget=null, shot=0, position=null, stanceFlat=0, reading=null) {
         let dadosColoridos = await import("/systems/"+game.system.id+"/modules/dadosColoridos.js");
         let critico = false;
         let falha = false;
@@ -671,29 +687,90 @@ export class tagmarItem extends Item {
             PrintResult = "<h1 class='mediaeval rola' style='color: black; text-align:center;background-color:#bfbfbf;'>Cinza - Crítico</h1>";
             critico = true;
         }
+        let attackPercent=0;
+        if ((sheetWeapon(this) || damageSteps || impact || combo?.rule?.extra || combo?.rule?.strike) && !critico && resultado!=='branco') {
+            const rank=['branco','amarelo','laranja','vermelho','azul','roxo'].indexOf(resultado);
+            const penalty=puni_25?1:puni_50?2:puni_75?3:puni_100?4:0;
+            let percent=Math.max(0,rank-penalty+damageSteps)*25;
+            if(combo?.rule?.strike)combo.rule.strike.percent=percent;
+            const extra=percent>0 && percent>=combo?.rule?.minimum ? combo.rule.extra : 0;
+            percent+=extra;
+            attackPercent=percent;
+            if (impact) impact={...impact,percent};
+            if (damageSteps || extra) {
+                const d=this.system.dano;
+                dano_total=percent ? (d['d'+percent] ?? d.d25+(percent/25-1)*(d.d50-d.d25)) : 0;
+                punicaoText+='<p>Dano ajustado · '+percent+'%</p>';
+            }
+        }
         let coluna = "<h4 class='mediaeval rola'>Coluna: " + coluna_rolada + "</h4>";
-        const actionLabel = this.flags?.tagmarSync?.healTarget ? `Cura ${this.flags.tagmarSync.healTarget}` : "Dano";
+        if (resultado==='cinza' && impact?.note) punicaoText+='<p>'+foundry.utils.escapeHTML(impact.note)+'</p>';
+        if (!critico && dano_total>0 && resultado!=="branco") dano_total=Math.max(0,dano_total+stanceFlat);
+        if (combo && !critico && dano_total>0) dano_total=Math.max(0,dano_total*combo.factor+(combo.rule?.flat??0));
+        if (combo?.note && resultado==="branco") punicaoText+="<p>"+foundry.utils.escapeHTML(combo.note)+"</p>";
+        const actionLabel = ["dirty","disable","disarm"].includes(combo?.rule?.strike?.kind) ? "Dano de referência" : this.flags?.tagmarSync?.healTarget ? `Cura ${this.flags.tagmarSync.healTarget}` : "Dano";
         let dano_text = `<h2 class='mediaeval rola rola_dano' style='text-align: center;'>${actionLabel}: ${dano_total}</h2>`;
         let table_dano = `<table style="margin-left: auto;margin-right: auto;text-align:center;" class="mediaeval"><tr><th>25%</th><th>50%</th><th>75%</th><th>100%</th></tr><tr><td>${this.system.dano.d25}</td><td>${this.system.dano.d50}</td><td>${this.system.dano.d75}</td><td>${this.system.dano.d100}</td></tr></table>`;
         if (critico && !(this.flags?.tagmarSync?.healTarget && falha)) dano_text = table_dano;
         if (game.settings.get('tagmar_rpg', 'dadosColoridos')) {
             dadosColoridos.dadosColoridos(resultado, r);
         }
-        const {button, buttonC} = this._chatActionButtons(dano_total, critico, falha);
+        if(combo?.probe){
+            const value=resultado==='cinza'?Number(this.system.dano.d100):Number(dano_total)||0;
+            combo.outcome={damage:value,critical:resultado==='cinza'};
+            await r.toMessage({speaker:ChatMessage.getSpeaker({actor:this.actor}),flavor:'Resguardar · '+foundry.utils.escapeHTML(this.name)+' · '+resultado+' · '+value+' pontos de proteção'});
+            return true;
+        }
+        if(position?.minimum&&!falha&&(critico?position.gray:attackPercent)<position.minimum){
+            await r.toMessage({speaker:ChatMessage.getSpeaker({actor:this.actor}),flavor:'Inibir Ataque · '+resultado+' · abaixo de '+position.minimum+'% · golpe sem dano.'});
+            return true;
+        }
+        const reaction=sheetWeapon(this)?await dreamApi()?.rangedTechniques?.reactToWeapon?.(this,attackTarget,shot,combo,dano_total,attackPercent,resultado,reading?.defense):null;
+        if(reaction?.cancel){
+            await r.toMessage({speaker:ChatMessage.getSpeaker({actor:this.actor}),flavor:foundry.utils.escapeHTML(this.name)+" · "+resultado+" · Golpe anulado pela reação."});
+            return true;
+        }
+        if(reaction?.remaining!=null){
+            dano_total=reaction.damage;
+            dano_text="<p>Após Desviar · "+reaction.remaining+"% · Dano "+reaction.damage+"</p>";
+        }
+        const high=critico&&!falha&&attackTarget&&dreamApi()?.rangedTechniques?.guardCritical?.(attackTarget.actor);
+        if(high){
+            coluna_rolada=Math.min(20,Math.max(-7,coluna_rolada-high.column));
+            dano_text+='<p>Guarda Alta · coluna de crítico '+coluna_rolada+(high.full?' · sem EH, dano de 100%':'')+'</p>';
+        }
+        if(position?.info)dano_text+='<p>'+position.info+'</p>';
+        if(position?.reduce&&!critico){
+            dano_total=Math.max(0,dano_total-position.reduce);
+            dano_text+='<p>Dano após Resguardar · '+dano_total+'</p>';
+        }
+        if(combo?.outcome&&!critico)combo.outcome.damage=dano_total;
+        if(attackTarget&&sheetWeapon(this)&&(falha||resultado==="branco"||!critico&&Number(dano_total)<=0))await dreamApi()?.rangedTechniques?.readMiss?.(this,attackTarget);
+        const swapped=falha&&attackTarget&&await dreamApi()?.rangedTechniques?.reverseFailure?.(this,attackTarget,reading?.defense);
+        const stancePercent=reaction?.remaining??attackPercent;
+        let {button, buttonC} = swapped?{button:'',buttonC:''}:this._chatActionButtons(dano_total, critico, falha, undefined, combo?.rule);
+        if(position?.reduce&&critico&&!falha)button=button.replace(/data-dano="(\d+)"/g,(_,v)=>'data-dano="'+Math.max(0,Number(v)-position.reduce)+'"');
+        if(position?.target&&position.target!==position.original)button=button.replaceAll('class="aplicarDano','data-escort-to="'+position.target.id+'" data-escort-from="'+position.original.id+'" data-escort-scene="'+canvas.scene.id+'" class="aplicarDano');
+        if(high?.full)button=button.replace(/<button [^>]*>Aplicar (25|50|75)% Dano<\/button>/g,'');
         let itemId = `<h1 class="esconde" id="itemId" data-item-id="${this.id}">id</h1>`;
         await r.toMessage({
+            ...dreamApi()?.rangedTechniques?.arrowCard?.(this,resultado,impact,combo?.rule,stancePercent),
             user: game.user.id,
             speaker: ChatMessage.getSpeaker({ actor: this.actor }),
             flavor: `<img src="${this.img}" style="display: block; margin-left: auto; margin-right: auto;" /><h2 class="mediaeval rola" style="text-align:center;">${this.name}: ${valor_tabela} - ${this.system.tipo}</h2>${conteudo}${municao_text}${coluna}${PrintResult}${punicaoText}${dano_text}${button}${buttonC}${itemId}`
         });
-        if (critico && this.type !== 'Arma_Guerra') {
+        if (critico && this.type !== 'Arma_Guerra' && (falha || !["dirty","disable","disarm"].includes(combo?.rule?.strike?.kind))) {
+            if(swapped)return;
             if (typeof this._tagmarCriticalToChat === 'function') await this._tagmarCriticalToChat(coluna_rolada, tabela_resol, game.user, this.actor, this.system.tipo, falha);
+            else if (combo?.target) await game.tagmar.rolarCritico(coluna_rolada, tabela_resol, game.user, this.actor, this.system.tipo, falha, {
+                targetHtml:'<p>'+foundry.utils.escapeHTML(combo.label)+'</p>', flags:{'tagmar-token-fx':{attackToken:combo.target.document.uuid}}
+            });
             else Hooks.callAll('tagmar_Critico', coluna_rolada, tabela_resol, game.user, this.actor, this.system.tipo, falha);
         }
         else if (!critico) Hooks.callAll('tagmar_combate_roll', {coluna: coluna_rolada, user: game.user, dano: dano_total, actor: this.actor});
     }
 
-    async combateToChatPlus(coluna_rolada, resultado, puni_25, puni_50, puni_75, puni_100, r, municao_text, valor_tabela, ajusteDano) {
+    async combateToChatPlus(coluna_rolada, resultado, puni_25, puni_50, puni_75, puni_100, r, municao_text, valor_tabela, ajusteDano, damageSteps=0, impact=null, combo=null, attackTarget=null, shot=0, position=null, stanceFlat=0, reading=null) {
         let dadosColoridos = await import("/systems/"+game.system.id+"/modules/dadosColoridos.js");
         let critico = false;
         let falha = false;
@@ -819,7 +896,17 @@ export class tagmarItem extends Item {
             PrintResult = "<h1 class='mediaeval rola' style='color: black; text-align:center;background-color:#bfbfbf;'>Cinza - Crítico</h1>";
             critico = true;
         }
+        if (damageSteps && !critico && resultado!=='branco') {
+            dano_total=Math.max(0,dano_total+25*damageSteps);
+            punicaoText+='<p>Dano ajustado · '+dano_total+'%</p>';
+        }
+        if(combo?.rule?.strike)combo.rule.strike.percent=dano_total;
+        if (!critico && resultado!=="branco" && dano_total>0 && dano_total>=combo?.rule?.minimum && combo.rule.extra) {
+            dano_total+=combo.rule.extra;
+            punicaoText+="<p>Dano agravado · "+dano_total+"%</p>";
+        }
         let dano_novo = 0;
+        if (impact) impact={...impact,percent:dano_total};
         switch (dano_total) {
             case 0:
                 dano_novo = 0;
@@ -870,22 +957,67 @@ export class tagmarItem extends Item {
         let ajuste_text = "<h1 class='mediaeval rola' style='text-align: center;'>AAC20: " + ajusteDano + "%</h1>";
         const healTarget = this.flags?.tagmarSync?.healTarget;
         if (healTarget) dano_novo = Math.ceil(dano_novo);
-        const actionLabel = healTarget ? `Cura ${healTarget}` : "Dano";
+        if (resultado==='cinza' && impact?.note) punicaoText+='<p>'+foundry.utils.escapeHTML(impact.note)+'</p>';
+        if (!critico && dano_novo>0 && resultado!=="branco") dano_novo=Math.max(0,dano_novo+stanceFlat);
+        if (combo && !critico) dano_novo=resultado==="branco" || dano_novo<=0 ? 0 : Math.max(0,dano_novo*combo.factor+(combo.rule?.flat??0));
+        if (combo?.note && resultado==="branco") punicaoText+="<p>"+foundry.utils.escapeHTML(combo.note)+"</p>";
+        const actionLabel = ["dirty","disable","disarm"].includes(combo?.rule?.strike?.kind) ? "Dano de referência" : healTarget ? `Cura ${healTarget}` : "Dano";
         let dano_text = `<h1 class='mediaeval rola rola_dano' style='text-align: center;'>${actionLabel}: ${dano_novo}</h1>`;
         let table_dano = `<table style="margin-left: auto;margin-right: auto;text-align:center;" class="mediaeval"><tr><th>25%</th><th>50%</th><th>75%</th><th>100%</th></tr><tr><td>${this.system.dano.d25}</td><td>${this.system.dano.d50}</td><td>${this.system.dano.d75}</td><td>${this.system.dano.d100}</td></tr></table>`;
         if (critico && !(healTarget && falha)) dano_text = table_dano;
         if (game.settings.get('tagmar_rpg', 'dadosColoridos')) {
             dadosColoridos.dadosColoridos(resultado, r);
         }
-        const {button, buttonC} = this._chatActionButtons(dano_novo, critico, falha);
+        if(combo?.probe){
+            const value=resultado==='cinza'?Number(this.system.dano.d100):Number(dano_novo)||0;
+            combo.outcome={damage:value,critical:resultado==='cinza'};
+            await r.toMessage({speaker:ChatMessage.getSpeaker({actor:this.actor}),flavor:'Resguardar · '+foundry.utils.escapeHTML(this.name)+' · '+resultado+' · '+value+' pontos de proteção'});
+            return true;
+        }
+        if(position?.minimum&&!falha&&(critico?position.gray:dano_total)<position.minimum){
+            await r.toMessage({speaker:ChatMessage.getSpeaker({actor:this.actor}),flavor:'Inibir Ataque · '+resultado+' · abaixo de '+position.minimum+'% · golpe sem dano.'});
+            return true;
+        }
+        const reaction=sheetWeapon(this)?await dreamApi()?.rangedTechniques?.reactToWeapon?.(this,attackTarget,shot,combo,dano_novo,dano_total,resultado,reading?.defense):null;
+        if(reaction?.cancel){
+            await r.toMessage({speaker:ChatMessage.getSpeaker({actor:this.actor}),flavor:foundry.utils.escapeHTML(this.name)+" · "+resultado+" · Golpe anulado pela reação."});
+            return true;
+        }
+        if(reaction?.remaining!=null){
+            dano_novo=reaction.damage;
+            dano_text="<p>Após Desviar · "+reaction.remaining+"% · Dano "+reaction.damage+"</p>";
+        }
+        const high=critico&&!falha&&attackTarget&&dreamApi()?.rangedTechniques?.guardCritical?.(attackTarget.actor);
+        if(high){
+            coluna_rolada=Math.min(20,Math.max(-7,coluna_rolada-high.column));
+            dano_text+='<p>Guarda Alta · coluna de crítico '+coluna_rolada+(high.full?' · sem EH, dano de 100%':'')+'</p>';
+        }
+        if(position?.info)dano_text+='<p>'+position.info+'</p>';
+        if(position?.reduce&&!critico){
+            dano_novo=Math.max(0,dano_novo-position.reduce);
+            dano_text+='<p>Dano após Resguardar · '+dano_novo+'</p>';
+        }
+        if(combo?.outcome&&!critico)combo.outcome.damage=dano_novo;
+        if(attackTarget&&sheetWeapon(this)&&(falha||resultado==="branco"||!critico&&Number(dano_novo)<=0))await dreamApi()?.rangedTechniques?.readMiss?.(this,attackTarget);
+        const swapped=falha&&attackTarget&&await dreamApi()?.rangedTechniques?.reverseFailure?.(this,attackTarget,reading?.defense);
+        const stancePercent=reaction?.remaining??dano_total;
+        let {button, buttonC} = swapped?{button:'',buttonC:''}:this._chatActionButtons(dano_novo, critico, falha, undefined, combo?.rule);
+        if(position?.reduce&&critico&&!falha)button=button.replace(/data-dano="(\d+)"/g,(_,v)=>'data-dano="'+Math.max(0,Number(v)-position.reduce)+'"');
+        if(position?.target&&position.target!==position.original)button=button.replaceAll('class="aplicarDano','data-escort-to="'+position.target.id+'" data-escort-from="'+position.original.id+'" data-escort-scene="'+canvas.scene.id+'" class="aplicarDano');
+        if(high?.full)button=button.replace(/<button [^>]*>Aplicar (25|50|75)% Dano<\/button>/g,'');
         let itemId = `<h1 class="esconde" id="itemId" data-item-id="${this.id}">id</h1>`;
         await r.toMessage({
+            ...dreamApi()?.rangedTechniques?.arrowCard?.(this,resultado,impact,combo?.rule,stancePercent),
             user: game.user.id,
             speaker: ChatMessage.getSpeaker({ actor: this.actor }),
             flavor: `<img src="${this.img}" style="display: block; margin-left: auto; margin-right: auto;" /><h2 class="mediaeval rola" style="text-align:center;">${this.name}: ${valor_tabela} - ${this.system.tipo}</h2>${conteudo}${municao_text}${coluna}${PrintResult}${ajuste_text}${punicaoText}${dano_text}${button}${buttonC}${itemId}`
         });
-        if (critico && this.type !== 'Arma_Guerra') {
+        if (critico && this.type !== 'Arma_Guerra' && (falha || !["dirty","disable","disarm"].includes(combo?.rule?.strike?.kind))) {
+            if(swapped)return;
             if (typeof this._tagmarCriticalToChat === 'function') await this._tagmarCriticalToChat(coluna_rolada, tabela_resol, game.user, this.actor, this.system.tipo, falha);
+            else if (combo?.target) await game.tagmar.rolarCritico(coluna_rolada, tabela_resol, game.user, this.actor, this.system.tipo, falha, {
+                targetHtml:'<p>'+foundry.utils.escapeHTML(combo.label)+'</p>', flags:{'tagmar-token-fx':{attackToken:combo.target.document.uuid}}
+            });
             else Hooks.callAll('tagmar_Critico', coluna_rolada, tabela_resol, game.user, this.actor, this.system.tipo, falha);
         }
         else if (!critico) Hooks.callAll('tagmar_combate_roll', {coluna: coluna_rolada, user: game.user, dano: dano_novo, actor: this.actor});
@@ -915,8 +1047,17 @@ export class tagmarItem extends Item {
         return entries;
     }
 
-    async rollCombate(shot=0, techniqueEntries=[]) {
-        const entries=sheetWeapon(this)?[...techniqueEntries,...adjustmentsFor(this,shot)]:[];
+    async rollCombate(shot=0, techniqueEntries=[], combo=null) {
+        const strikeFX=dreamApi()?.rangedTechniques;
+        if(sheetWeapon(this)&&strikeFX?.environmentBlocked?.(this.actor)){
+            ui.notifications.info('Sem ataque nesta rodada. Confira a técnica na aba Combate.');return;
+        }
+        if(sheetWeapon(this)&&!combo?.reply&&strikeFX?.inhibited?.(this.actor)){
+            ui.notifications.info("Ataques inibidos nesta rodada. A mesa pode encerrar o efeito na ficha do defensor.");return;
+        }
+        const reason=sheetWeapon(this)&&strikeFX?.unavailable?.(this);
+        if(reason){ui.notifications.warn(reason+" · Recolha ou repare o item na aba Combate.");return;}
+        const entries=sheetWeapon(this)?[...techniqueEntries,...adjustmentsFor(this,shot),...(strikeFX?.strikeEntries?.(this)??[])]:[];
         if (this.flags?.['tagmar-token-fx']?.conjuredWeapon) {
             ui.notifications.warn("Use o FX para resolver ataques com armas conjuradas.");
             return;
@@ -925,13 +1066,35 @@ export class tagmarItem extends Item {
             await this._curaFixaToChat();
             return;
         }
-        const targets = [...(game.user.targets ?? [])].filter(token => token?.actor);
-        if (game.user.targets?.size && !targets.length) {
+        const targets = combo ? (combo.target ? [combo.target] : []) : [...(game.user.targets ?? [])].filter(token => token?.actor);
+        if (!combo && game.user.targets?.size && !targets.length) {
             ui.notifications.warn("Marque um alvo com ficha para atacar.");
             return;
         }
+        const position=targets.length===1&&sheetWeapon(this)?await strikeFX?.beforePosition?.(this,targets[0],combo):null;
+        if(position?.cancel)return;
+        if(position?.target){
+            targets[0]=position.target;
+            if(combo)combo.target=position.target;
+            if(position.adjust)entries.push({name:'Proteção e posicionamento',degree:false,value:position.adjust});
+        }
         const sceneId = globalThis.canvas?.scene?.id;
         const targetId = targets.length === 1 ? targets[0].id : null;
+        const attackTarget=targetId?targets[0]:null;
+        const reading=attackTarget&&sheetWeapon(this)?await strikeFX?.readAttack?.(this,attackTarget,combo,techniqueEntries):null;
+        if(reading?.stop)return;
+        if(reading?.attack==="attack"){
+            entries.splice(0,techniqueEntries.length);
+            if(combo)Object.assign(combo,{factor:1,label:"Leitura da Batalha · ataque comum",rule:null,note:"",readingCanceled:true});
+        }
+        const readCol=sheetWeapon(this)?strikeFX?.readColumns?.(this.actor,attackTarget?.actor):0;
+        if(readCol)entries.push({name:"Leitura do adversário",degree:false,value:readCol});
+        const stance=sheetWeapon(this)&&!combo?.shield?strikeFX?.stanceFor?.(this.actor,attackTarget?.actor,false,reading):null;
+        if(stance?.column)entries.push({name:stance.columnName??'Posturas e foco',degree:false,value:stance.column});
+        if(sheetWeapon(this))entries.push(...(strikeFX?.movementEntries?.(this,attackTarget)??[]));
+        const preparedGuard=attackTarget&&sheetWeapon(this)&&!combo?.shield&&!combo?.reply&&strikeFX?.guardFor?.(this.actor,attackTarget);
+        const guard=preparedGuard?.id===reading?.attack?null:preparedGuard;
+        if(guard) entries.push(strikeFX.guardEntry(guard));
         if (targetId && !this.flags?.tagmarSync?.healTarget && !this.flags?.tagmarSync?.healingMode) {
             entries.push(...this.incomingAttackPenalties(targets[0].actor));
         }
@@ -962,30 +1125,53 @@ export class tagmarItem extends Item {
         let total_l = level + bonus_ajustev + this.system.bonus_magico + this.system.def_l;
         let total_m = level + bonus_ajustev + this.system.bonus_magico + this.system.def_m;
         let total_p = level + bonus_ajustev + this.system.bonus_magico + this.system.def_p;
-        const cat_def = this.actor.system.inf_ataque.cat_def;
+        const defense = (position?.target??combo?.target)?.actor?.system.d_ativa;
+        const cat_def = defense ? (defense.categoria || "L") : this.actor.system.inf_ataque.cat_def;
+        const defenseValue = defense?.valor ?? this.actor.system.inf_ataque.valor_def;
         let valor_tabela = 0;
         if (this.system.nivel > 0 || training.trained) {
-            if (cat_def == "L") valor_tabela = total_l + (this.actor.system.inf_ataque.bonus - penaltyTotal(this.actor, 'combat')) - this.actor.system.inf_ataque.valor_def;
-            else if (cat_def == "M") valor_tabela = total_m + (this.actor.system.inf_ataque.bonus - penaltyTotal(this.actor, 'combat')) - this.actor.system.inf_ataque.valor_def;
-            else if (cat_def == "P") valor_tabela = total_p + (this.actor.system.inf_ataque.bonus - penaltyTotal(this.actor, 'combat')) - this.actor.system.inf_ataque.valor_def;
+            if (cat_def == "L") valor_tabela = total_l + (this.actor.system.inf_ataque.bonus - penaltyTotal(this.actor, 'combat')) - defenseValue;
+            else if (cat_def == "M") valor_tabela = total_m + (this.actor.system.inf_ataque.bonus - penaltyTotal(this.actor, 'combat')) - defenseValue;
+            else if (cat_def == "P") valor_tabela = total_p + (this.actor.system.inf_ataque.bonus - penaltyTotal(this.actor, 'combat')) - defenseValue;
         } else {
             valor_tabela = -7;
         }
         if (this.system.tipo == "" || this.system.tipo == "MAG") valor_tabela = total_l + (this.actor.system.inf_ataque.bonus - penaltyTotal(this.actor, 'combat')); // Magia de Ataque
         if (Number.isFinite(training.column)) valor_tabela = training.column;
         valor_tabela += totalOf(entries,false);
-        const primeId=shot===2?undefined:await askPrimor(this);
-        if (valor_tabela < -7) valor_tabela = -7; // Abaixo da Tabela
+        const primeId=shot>1?undefined:await askPrimor(this);
         let r = new Roll("1d20");
         await r.evaluate();
+        if (sheetWeapon(this)) {
+            const fx=dreamApi()?.rangedTechniques;
+            const prepared=fx?.takePrepared?await fx.takePrepared(this,shot,undefined,combo ? (combo.target?.document.uuid ?? null) : undefined):shot<2?[await fx?.takeAim(this,shot)].filter(Boolean):[];
+            entries.push(...prepared);
+            valor_tabela+=totalOf(prepared,false);
+        }
+        const evade=attackTarget&&sheetWeapon(this)&&await strikeFX?.evadeAttack?.(this.actor,attackTarget);
+        if(evade){
+            valor_tabela-=evade.bonus;
+            municao_text+='<p>Esquiva · Defesa +'+evade.bonus+'</p>';
+        }
+        let damageSteps=totalOf(entries,'damage')-(sheetWeapon(this)?strikeFX?.evadePenalty?.(this.actor)??0:0);
+        const impact=entries.find(e=>e.impact)?.impact;
+        if (valor_tabela < -7) valor_tabela = -7; // Abaixo da Tabela
+        if (combo) municao_text+="<p><b>"+foundry.utils.escapeHTML(combo.label)+"</b></p>";
         let Dresult = r.total;
-        let resultado;
+        let resultado,canceled;
         if (valor_tabela <= 20) {
             let coluna_tab = tabela_resol.filter(b => b[0] === valor_tabela);
             const raw=dreamColor(this,coluna_tab[0][Dresult]);
             resultado=await firstColor(this,primeId,shiftColor(raw,totalOf(entries,true),true));
-            municao_text+=rollNote(entries,raw,resultado,shot);
-            await this.combateToChat(coluna_tab[0][0], resultado, puni_25, puni_50, puni_75, puni_100, r, municao_text, valor_tabela);
+            if(stance&&Dresult>=stance.criticalAt)resultado='cinza';
+            if(evade?.protect&&resultado==='cinza'){
+                resultado='roxo';municao_text+='<p>Esquiva · crítico convertido em dano máximo.</p>';
+            }
+            const hit=stance?await strikeFX.stanceHit(stance,resultado):null;
+            if(hit?.steps){damageSteps+=hit.steps;entries.push({name:'Posturas e foco',degree:'damage',value:hit.steps})}
+            if(hit?.flat)municao_text+='<p>Técnicas · ajuste de dano '+hit.flat+'</p>';
+            municao_text+=rollNote(entries,raw,resultado,combo ? 0 : shot);
+            canceled=await this.combateToChat(coluna_tab[0][0], resultado, puni_25, puni_50, puni_75, puni_100, r, municao_text, valor_tabela, damageSteps, impact, combo,attackTarget,shot,position,hit?.flat??0,reading);
         } else {
             let coluna_t = valor_tabela % 20;
             if (coluna_t == 0) coluna_t = 20;
@@ -993,11 +1179,24 @@ export class tagmarItem extends Item {
             let coluna_tab = tabela_resol.filter(b => b[0] === coluna_t);
             const raw=dreamColor(this,coluna_tab[0][Dresult]);
             resultado=await firstColor(this,primeId,shiftColor(raw,totalOf(entries,true),true));
-            municao_text+=rollNote(entries,raw,resultado,shot);
-            await this.combateToChatPlus(coluna_tab[0][0], resultado, puni_25, puni_50, puni_75, puni_100, r, municao_text, valor_tabela, ajusteDano);
+            if(stance&&Dresult>=stance.criticalAt)resultado='cinza';
+            if(evade?.protect&&resultado==='cinza'){
+                resultado='roxo';municao_text+='<p>Esquiva · crítico convertido em dano máximo.</p>';
+            }
+            const hit=stance?await strikeFX.stanceHit(stance,resultado):null;
+            if(hit?.steps){damageSteps+=hit.steps;entries.push({name:'Posturas e foco',degree:'damage',value:hit.steps})}
+            if(hit?.flat)municao_text+='<p>Técnicas · ajuste de dano '+hit.flat+'</p>';
+            municao_text+=rollNote(entries,raw,resultado,combo ? 0 : shot);
+            canceled=await this.combateToChatPlus(coluna_tab[0][0], resultado, puni_25, puni_50, puni_75, puni_100, r, municao_text, valor_tabela, ajusteDano, damageSteps, impact, combo,attackTarget,shot,position,hit?.flat??0,reading);
         }
         await finishRoll(entries);
-        Hooks.callAll('tagmar_attackResolved', this, {color: resultado, sceneId, targetId}, game.user);
+        if(sheetWeapon(this))await strikeFX?.endStrike?.(this.actor);
+        if(guard)await strikeFX.finishGuard(this.actor,attackTarget,guard);
+        if(canceled&&combo?.outcome)combo.outcome.canceled=true;
+        if(canceled&&attackTarget&&sheetWeapon(this))await strikeFX?.readMiss?.(this,attackTarget);
+        if(canceled)return combo||shot===2?'branco':true;
+        Hooks.callAll('tagmar_attackResolved', this, {color: resultado, sceneId, targetId, shot, column:valor_tabela}, game.user);
+        return combo?.readingCanceled?undefined:combo||shot===2?resultado:true;
     }
 
     async rollTagmarItem({effectLevel, karmaSpent, paymentMode, fromSheet} = {}) {
@@ -1006,7 +1205,20 @@ export class tagmarItem extends Item {
             ui.notifications.warn("Este efeito não está disponível para este personagem.");
             return;
         }
-        if (this.type === "Tecnica_Combate" && this.name.trim().toLowerCase() === "disparo rápido" && this.system.nivel > 0) return rapidShots(this);
+        if (this.type === "Tecnica_Combate") {
+            const shots=dreamApi()?.rangedTechniques;
+            if(await shots?.blockedMoveTechnique?.(this))return;
+            const kind=shots?.chainKind?.(this);
+            if (kind) return shots.runSequence(this,kind,dreamForce(this));
+        }
+        if (this.type === "Tecnica_Combate" && this.system.nivel > 0) {
+            const shots=dreamApi()?.rangedTechniques;
+            if (shots?.sequence) {
+                const sequence=shots.sequence(this);
+                if (sequence) return rapidShots(sequence,shots,sequence===this?undefined:this);
+                if (sequence===null) ui.notifications.info("Flechadas Múltiplas usa Disparo Rápido. Confira se a técnica está ativa na ficha.");
+            } else if (shots ? shots.isRapid(this) : this.name.trim().toLowerCase() === "disparo rápido") return rapidShots(this,shots);
+        }
         if (this.type === "Arma_Guerra") return attackDialog(this);
         const fx = game.modules.get('tagmar-token-fx');
         if (fx?.active && typeof fx.api?.handleItemUse === 'function') {
@@ -1033,7 +1245,7 @@ export class tagmarItem extends Item {
         } else if (this.type === "Combate") {
             await this.rollCombate();
         } else if (this.type == "Tecnica_Combate") {
-            this.rollTecnica_Combate();
+            return this.rollTecnica_Combate();
         }
     }
 

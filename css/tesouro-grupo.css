@@ -37,6 +37,25 @@
 .tt-tools:empty{display:none}
 .tt-tools [data-do=split]{margin-left:auto}
 .tt-hero{border-block:1px solid #493731;padding:10px 0;color:var(--muted)}
+.tt-picker{position:relative;flex:1 1 0;min-width:0}
+.tt-window .tt-picker button{display:flex;width:100%;align-items:center;text-align:left}
+.tt-window .tt-picker button span{flex:1;overflow:hidden;text-overflow:ellipsis}
+.tt-window .tt-picker #tt-actor{background:#1b191d;padding-inline:10px}
+.tt-window .tt-picker #tt-actor[aria-expanded=true]{border-color:var(--gold)}
+.tt-picker #tt-choices{position:absolute;z-index:3;inset:calc(100% + 4px) 0 auto;padding:7px;
+  background:#191619;border:1px solid #946f43;border-radius:6px;box-shadow:0 8px 20px #000b}
+.tt-picker #tt-choices[hidden]{display:none}
+.tt-window #tt-choices input{width:100%;padding-inline:9px;margin:0 0 5px;background:#292429}
+.tt-window #tt-choices input:focus{outline:1px solid #e9b66c;outline-offset:-1px}
+.tt-tree{max-height:clamp(104px,calc(100dvh - 385px),253px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.tt-window .tt-tree button{padding:6px 9px 6px calc(9px + 15px * var(--nest));min-height:30px;height:auto;
+  white-space:normal;overflow-wrap:anywhere;background:transparent;border:1px solid transparent;border-radius:4px}
+.tt-window .tt-tree button[data-group]{color:var(--gold);font-weight:600;background:#302726}
+.tt-window .tt-tree button[aria-pressed=true]{color:#ffe2aa;background:#493827}
+.tt-window .tt-tree button:hover,.tt-window .tt-tree button:focus-visible{background:#463832;border-color:#b08b57}
+.tt-tree i,.tt-tree small{font-size:12px;color:var(--muted)}
+.tt-tree [data-group] i:first-child,.tt-tree .fa-check{color:var(--gold)}
+.tt-tree p{padding:8px;text-align:center;color:var(--muted)}
 .tt-window .tt-search input{flex:2 1 0;padding-inline:10px}
 .tt-table{display:flex;flex-direction:column;flex:1 0 130px;min-height:0;border:1px solid var(--edge);border-radius:6px;overflow:hidden;background:#161519}
 .tt-head,.tt-row{display:grid;grid-template-columns:var(--columns);align-items:center;gap:0;padding-inline:10px}

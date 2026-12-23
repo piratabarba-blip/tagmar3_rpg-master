@@ -79,6 +79,110 @@ function splitDialog(chest){
     update();
   });
 }
+function heroPicker(selected){
+  return `<div class="tt-picker">
+    <button type="button" id="tt-actor" data-key="hero" aria-haspopup="dialog" aria-expanded="false" aria-controls="tt-choices" ${selected?"":"disabled"}>
+      <span>${esc(selected?.name??"Sem ficha")}</span>${icon("chevron-down")}</button>
+    <div id="tt-choices" role="dialog" aria-label="Escolher ficha" hidden>
+      <input type="search" placeholder="Buscar ficha pelo nome" aria-label="Buscar ficha pelo nome" autocomplete="off">
+      <div class="tt-tree"></div>
+    </div>
+  </div>`;
+}
+
+function bindHeroes(box,app){
+  const trigger=box.querySelector("[data-key=hero]"),popup=box.querySelector("#tt-choices");
+  const input=popup.querySelector("input"),tree=popup.querySelector(".tt-tree");
+  let groups,open=new Set(),closed=new Set();
+  function collect(){
+    const roots=new Map();
+    for(const a of ordered(game.actors.filter(a=>owns(game.user,a)))){
+      const path=[],seen=new Set();
+      for(let f=a.folder;f?.id&&!seen.has(f.id);f=f.folder){
+        seen.add(f.id);
+        if(f.visible!==false)path.unshift(f);
+      }
+      path.unshift({id:a.type,name:a.type==="Personagem"?"Personagens":"PNJs"});
+      let children=roots,group,key="";
+      for(const f of path){
+        key+="/"+f.id;
+        if(!children.has(key))children.set(key,{key,name:f.name,children:new Map(),actors:[]});
+        group=children.get(key);
+        children=group.children;
+      }
+      group.actors.push({id:a.id,name:a.name,search:fold(a.name)});
+    }
+    return roots;
+  }
+  function draw(){
+    const terms=fold(input.value).trim().split(/\s+/).filter(Boolean);
+    const filtering=terms.length>0;
+    function branch(group,depth){
+      const children=[...group.children.values()].sort((a,b)=>compare(a.name,b.name)).map(g=>branch(g,depth+1));
+      const matches=group.actors.filter(a=>terms.every(t=>a.search.includes(t)));
+      const count=children.reduce((s,g)=>s+g.count,matches.length);
+      if(!count)return {count,html:""};
+      const expanded=filtering?!closed.has(group.key):open.has(group.key);
+      let html=`<button type="button" data-group="${esc(group.key)}" aria-expanded="${expanded}" style="--nest:${depth}">
+        ${icon(expanded?"folder-open":"folder")}<span>${esc(group.name)}</span><small>${count}</small>${icon(expanded?"chevron-down":"chevron-right")}</button>`;
+      if(expanded){
+        html+=children.map(g=>g.html).join("");
+        html+=matches.map(a=>`<button type="button" data-hero="${esc(a.id)}" style="--nest:${depth+1}" aria-pressed="${app.character===a.id}">
+          ${icon("user")}<span>${esc(a.name)}</span>${app.character===a.id?icon("check"):""}</button>`).join("");
+      }
+      return {count,html};
+    }
+    tree.innerHTML=["/Personagem","/NPC"].filter(k=>groups.has(k)).map(k=>branch(groups.get(k),0).html).join("")||
+      '<p role="status">Nenhuma ficha encontrada.</p>';
+  }
+  function close(focus=false){
+    popup.hidden=true;
+    trigger.setAttribute("aria-expanded","false");
+    if(focus)trigger.focus({preventScroll:true});
+  }
+  trigger.onclick=()=>{
+    if(!popup.hidden)return close();
+    groups=collect();input.value="";closed.clear();
+    if(groups.size===1)open.add(groups.keys().next().value);
+    popup.hidden=false;trigger.setAttribute("aria-expanded","true");
+    draw();tree.scrollTop=0;input.focus({preventScroll:true});
+  };
+  input.oninput=()=>{closed.clear();draw();tree.scrollTop=0;};
+  tree.onclick=e=>{
+    const b=e.target.closest("button");
+    if(!b)return;
+    if(b.dataset.group){
+      const key=b.dataset.group,set=input.value.trim()?closed:open;
+      set.has(key)?set.delete(key):set.add(key);
+      const scroll=tree.scrollTop;
+      // Mover o foco antes de substituir a linha evita fechar o seletor.
+      input.focus({preventScroll:true});draw();tree.scrollTop=scroll;
+      Array.from(tree.querySelectorAll("[data-group]")).find(n=>n.dataset.group===key)?.focus({preventScroll:true});
+    }else{
+      const a=game.actors.get(b.dataset.hero);
+      if(owns(game.user,a)){
+        app.character=a.id;
+        trigger.querySelector("span").textContent=a.name;
+      }
+      close(true);
+    }
+  };
+  box.onkeydown=e=>{
+    if(popup.hidden)return;
+    if(e.key==="Escape"){e.stopPropagation();e.preventDefault();close(true);return;}
+    if(e.target===input&&e.key==="Enter"){
+      e.preventDefault();e.stopPropagation();
+      tree.querySelector(input.value.trim()?"[data-hero]":"[data-group]")?.click();return;
+    }
+    if(!["ArrowDown","ArrowUp"].includes(e.key))return;
+    e.preventDefault();e.stopPropagation();
+    const rows=[input,...tree.querySelectorAll("button")],idx=rows.indexOf(e.target);
+    const next=rows[Math.max(0,Math.min(rows.length-1,idx+(e.key==="ArrowDown"?1:-1)))];
+    next.focus({preventScroll:true});next.scrollIntoView({block:"nearest"});
+  };
+  box.addEventListener("focusout",e=>{if(!box.contains(e.relatedTarget))close();});
+}
+
 class Treasury extends ApplicationV2 {
   static DEFAULT_OPTIONS={id:ID,tag:"section",classes:["tt-window"],window:{title:"Tagmar · Tesouro do Grupo",icon:"fa-solid fa-box-open",resizable:true},position:{width:740,height:665}};
   current=null; character=null; search=""; filter=""; sort="name"; desc=false; pending=false;
@@ -157,7 +261,7 @@ class Treasury extends ApplicationV2 {
       <div class="tt-coins">${Object.entries(coins).map(([k,v])=>`<div class="tt-${k}">${icon("coins")}<span>${v}</span><b>${balance[k].toLocaleString("pt-BR")}</b></div>`).join("")}</div>
       <div class="tt-tools">${can("give")?btn("give","Depositar","arrow-down"):""}${can("receive")?btn("receive","Retirar","arrow-up"):""}
       ${gm?btn("split","Dividir moedas","users"):""}</div>
-      <div class="tt-hero">${icon("user")}<label for="tt-actor">Ficha</label><select data-key="hero" id="tt-actor">${heroes.map(a=>option(a.id,a.name,this.character===a.id)).join("")||option("","Sem ficha",true)}</select>
+      <div class="tt-hero">${icon("user")}<label for="tt-actor">Ficha</label>${heroPicker(heroes.find(a=>a.id===this.character))}
       ${heroes.length?btn("sheet","Abrir ficha","address-book"):""}</div>
       <div class="tt-search"><input type="search" placeholder="Buscar um pertence" aria-label="Buscar um pertence" value="${esc(this.search)}">
       <select aria-label="Filtrar por tipo" data-key="filter">${option("","Todos os tipos",!this.filter)+Object.entries(types).map(([k,v])=>option(k,v,this.filter===k)).join("")}</select></div>
@@ -180,8 +284,8 @@ class Treasury extends ApplicationV2 {
     };
     if(!this.chest){content.ondragstart=content.ondragover=content.ondragleave=content.ondrop=null;return;}
     query('[data-key="chest"]').onchange=e=>this.choose(e.target.value);
-    query('[data-key="hero"]').onchange=e=>this.character=e.target.value;
-    query("input[type=search]").oninput=e=>{this.search=e.target.value;query(".tt-body").innerHTML=this.rows();};
+    bindHeroes(query(".tt-picker"),this);
+    query(".tt-search input").oninput=e=>{this.search=e.target.value;query(".tt-body").innerHTML=this.rows();};
     query('[data-key="filter"]').onchange=e=>{this.filter=e.target.value;query(".tt-body").innerHTML=this.rows();};
     content.ondragstart=e=>{
       const entry=e.target.closest("[data-entry]");

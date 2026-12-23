@@ -142,7 +142,7 @@ function adjustedSkillColor(raw, entries) {
 export const totalOf = (entries, degree) => entries.filter(e=>e.degree===degree).reduce((n,e)=>n+e.value,0);
 export function rollNote(entries,raw,adjusted,shot=0) {
   if (!entries.length && !shot) return '';
-  const parts = entries.map(e=>escape(e.name)+' · '+(e.value>0?'+':'')+e.value+' '+(e.degree?'nível(is) no resultado':'coluna(s)')+(e.note?' · '+escape(e.note):''));
+  const parts = entries.map(e=>escape(e.name)+' · '+(e.value>0?'+':'')+e.value+' '+(e.degree==='damage'?'nível(is) de dano':e.degree?'nível(is) no resultado':'coluna(s)')+(e.note?' · '+escape(e.note):''));
   if (shot) parts.unshift(shot+'º disparo');
   if (raw !== adjusted) parts.push(escape(raw)+' → '+escape(adjusted));
   return '<p class="mediaeval">'+parts.join(' · ')+'</p>';
@@ -159,17 +159,28 @@ export async function finishRoll(entries) {
   if (once.length) await entries.find(e=>e.once).once.actor.updateEmbeddedDocuments('Item',once);
 }
 export const rangedWeapon = i => i.type === 'Combate' && (/^(arco|besta)\b/.test(fold(i.name)) || /^Pm[AL]$/.test(i.system.tipo));
-export async function rapidShots(technique) {
-  const weapons = technique.actor.items.filter(rangedWeapon);
+const rollingPair=new WeakSet();
+export async function rapidShots(technique,shots,extra) {
+  const actor=technique.actor;
+  if(!actor||rollingPair.has(actor))return;
+  rollingPair.add(actor);
+  try{return await choosePair(technique,shots,extra)}
+  finally{rollingPair.delete(actor)}
+}
+async function choosePair(technique,shots,extra) {
+  const weapons = technique.actor.items.filter(item=>sheetWeapon(item)&&(rangedWeapon(item)||shots?.ranged(item)));
   if (!weapons.length) return ui.notifications.warn('Adicione a arma de disparo à ficha.');
   const id = await foundry.applications.api.DialogV2.wait({
-    window:{title:technique.name},content:'<label>Arma<select name="weapon">'+weapons.map(w=>'<option value="'+escape(w.id)+'">'+escape(w.name)+'</option>').join('')+'</select></label>',
+    window:{title:technique.name},content:(shots?.summary(technique,extra)??'')+'<label>Arma<select name="weapon">'+weapons.map(w=>'<option value="'+escape(w.id)+'">'+escape(w.name)+'</option>').join('')+'</select></label>',
     buttons:[{action:'shoot',label:'Rolar os dois disparos',callback:(_e,b)=>b.form.elements.weapon.value},{action:'cancel',label:'Cancelar',callback:()=>null}],rejectClose:false});
   if (!id) return;
   const weapon = technique.actor.items.get(id);
   if (!weapon) return;
-  if (weapon.system.municao === 1) return ui.notifications.warn('São necessárias duas munições para os dois disparos.');
+  if (Number(weapon.system.municao) === 1) return ui.notifications.warn('São necessárias duas munições para os dois disparos.');
   if (weapon.flags?.['tagmar-token-fx']?.conjuredWeapon || weapon.flags?.tagmarSync?.healingMode) return ui.notifications.warn('Escolha uma arma de disparo comum.');
-  await weapon.rollCombate(1);
-  await weapon.rollCombate(2,[{name:technique.name,degree:true,value:-2}]);
+  const [first,second]=shots?.pair(technique)??[[],[{name:technique.name,degree:true,value:-2}]];
+  const tracked=Number(weapon.system.municao)>0;
+  if (!await weapon.rollCombate(1,first)) return;
+  const color=await weapon.rollCombate(2,second);
+  if(typeof color==='string')await shots?.offerThird?.(weapon,color,tracked,extra);
 }
