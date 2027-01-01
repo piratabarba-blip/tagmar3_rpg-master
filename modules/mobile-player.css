@@ -83,6 +83,11 @@ body.tm-mobile .tm-effects :is(.bg-img,form,.sheet-primary,.sheet-primary>.conta
 .tm-effects .tab.efeitos .row:has(.searchEfeito)>div:last-child{flex:1 1 160px}
 .tm-launch{position:fixed;left:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));display:flex;gap:3px;z-index:95;background:#0c0f14;padding:4px;border-radius:12px;border:1px solid #73562e;box-shadow:0 3px 16px #0008;pointer-events:auto}
 .tm-launch button{color:var(--gold)}
+/* O calendário expandido pode cobrir o atalho no canto inferior. */
+body.tm-mobile:has(.tagmar-calendar):not(.tm-chat) .tm-launch {
+  left:50%;transform:translateX(-50%);bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:1000;
+}
+body.tm-mobile:has(.tm-sheet:not(.tm-away)) .tagmar-calendar {visibility:hidden}
 dialog.tm-dialog {position:fixed;inset:0;margin:auto;padding:16px;max-width:calc(100vw - 24px);width:380px;height:fit-content;max-height:88dvh;overflow:auto;background:#141a23;border:1px solid #7e694d;border-radius:16px}
 dialog.tm-dialog::backdrop {background:#05080cbf}
 .tm-dialog .tm-description{white-space:pre-line;overflow-wrap:anywhere;line-height:1.55}
